@@ -403,6 +403,19 @@ TEST_CASE("an opening that nobody waits for") {
   CHECK_FALSE(engine.read(milliseconds(0)).has_value());
 }
 
+TEST_CASE("quit goes out behind what still waits to be sent") {
+  Table table;
+  table.engine().take_input(false);
+  const auto ping = table.session().ping();
+  const ugi::Search search = table.session().search(kSearch);
+  const auto close = table.session().close();
+  table.engine().take_input(true);
+  CHECK(table.read()["method"] == "ping");
+  CHECK(table.read()["method"] == "search");
+  CHECK(table.read()["method"] == "quit");
+  CHECK(table.engine().input_closed());
+}
+
 TEST_CASE("an engine whose end cannot be seen gets the whole two seconds") {
   Table table;
   const auto begin = std::chrono::steady_clock::now();

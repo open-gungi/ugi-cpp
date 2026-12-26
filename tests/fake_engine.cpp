@@ -19,7 +19,8 @@ class FakeEngine::LibraryEnd : public ugi::Stream {
   }
 
   bool write(std::string_view bytes) override {
-    const std::scoped_lock lock(wire_->mutex);
+    std::unique_lock lock(wire_->mutex);
+    wire_->changed.wait(lock, [&] { return wire_->cancelled || wire_->takes_input; });
     wire_->to_engine += bytes;
     wire_->changed.notify_all();
     return !wire_->cancelled;
@@ -74,5 +75,11 @@ void FakeEngine::write(std::string_view bytes) {
 void FakeEngine::end_output() {
   const std::scoped_lock lock(wire_->mutex);
   wire_->output_ended = true;
+  wire_->changed.notify_all();
+}
+
+void FakeEngine::take_input(bool takes) {
+  const std::scoped_lock lock(wire_->mutex);
+  wire_->takes_input = takes;
   wire_->changed.notify_all();
 }

@@ -249,7 +249,7 @@ class Play {
     CHECK(message["method"] == expected["method"]);
     const json params = with_ids(expand(expected.value("params", json::object())));
     CHECK(matches(params, message.value("params", json::object())));
-    CHECK(message.contains("id") == !name.empty());
+    REQUIRE(message.contains("id") == !name.empty());
     if (!name.empty()) {
       for (const auto& [other, id] : ids_) {
         CHECK(id != message["id"]);

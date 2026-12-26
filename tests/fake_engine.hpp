@@ -23,12 +23,16 @@ class FakeEngine {
   void write(std::string_view bytes);
   void end_output();
 
+  // While it takes nothing, the library's writes stand still.
+  void take_input(bool takes);
+
  private:
   struct Wire {
     std::mutex mutex;
     std::condition_variable changed;
     std::string to_engine;
     std::string to_library;
+    bool takes_input = true;
     bool input_closed = false;
     bool output_ended = false;
     bool cancelled = false;
