@@ -37,8 +37,8 @@ generate --just-types --out "$work/types.hpp"
   echo "namespace ugi {"
   sed -e '/^#/d' -e '/^namespace ugi {/,$d' \
     -e 's/^\(    [^ *].*\);$/\1{};/' \
-    -e 's/\bint64_t\b/std::int64_t/g' \
-    -e 's/\boption_default\b/default_value/g' "$work/types.hpp"
+    -e 's/int64_t/std::int64_t/g' \
+    -e 's/option_default/default_value/g' "$work/types.hpp"
   echo "}  // namespace ugi"
 } >"$out/public/ugi/types.hpp"
 
@@ -51,7 +51,7 @@ generate --source-style multi-source --out "$work/json/all.hpp"
   echo "#include <ugi/types.hpp>"
   cat "$work/json/helper.hpp" "$work/json/Generators.hpp" |
     sed -e '/^#include/d' -e '/^#pragma/d' -e '/^\/\//d' \
-      -e 's/\boption_default\b/default_value/g'
+      -e 's/option_default/default_value/g'
 } >"$out/private/types_json.hpp"
 
 clang-format -i --style="file:$root/.clang-format" "$out/public/ugi/types.hpp" "$out/private/types_json.hpp"

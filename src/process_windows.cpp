@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <system_error>
@@ -66,7 +67,9 @@ struct Pipe {
 Pipe make_pipe(DWORD our_access, DWORD their_access) {
   constexpr DWORD kBuffer = 64 * 1024;
   static std::atomic<unsigned> counter = 0;
+  // The address tells several copies of this library in one process apart.
   const std::wstring name = L"\\\\.\\pipe\\ugi-client." + std::to_wstring(::GetCurrentProcessId()) +
+                            L"." + std::to_wstring(reinterpret_cast<std::uintptr_t>(&counter)) +
                             L"." + std::to_wstring(counter++);
   Pipe pipe;
   pipe.ours = Handle(::CreateNamedPipeW(
