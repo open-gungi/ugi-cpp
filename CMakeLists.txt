@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
 project(ugi-client VERSION 0.1.0 LANGUAGES CXX
-        DESCRIPTION "A client library for the Universal Gungi Interface")
+        DESCRIPTION "A client library for the Universal Gungi Interface"
+        HOMEPAGE_URL "https://github.com/open-gungi/ugi-cpp")
+
+if(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "How to build, if nobody says" FORCE)
+endif()
 
 option(UGI_CLIENT_BUILD_TESTS "Build the tests and examples of ugi-client" ${PROJECT_IS_TOP_LEVEL})
 option(UGI_CLIENT_INSTALL "Install ugi-client" ${PROJECT_IS_TOP_LEVEL})
@@ -33,6 +38,9 @@ set_target_properties(ugi-client PROPERTIES
   POSITION_INDEPENDENT_CODE ON
   VERSION ${PROJECT_VERSION}
   SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+  # What the public headers do not declare stays inside, and the JSON library with it.
+  CXX_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN ON
   WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 # Warnings are for those who work on this library. The preset `dev` makes them errors.
@@ -59,6 +67,9 @@ if(UGI_CLIENT_INSTALL)
     ${CMAKE_CURRENT_BINARY_DIR}/ugi-client-config.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/ugi-client-config-version.cmake
     DESTINATION ${package_dir})
+  # The JSON library is compiled in, so its licence goes along.
+  install(FILES LICENSE licenses/nlohmann_json.txt
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/licenses/ugi-client)
 endif()
 
 if(UGI_CLIENT_BUILD_TESTS)

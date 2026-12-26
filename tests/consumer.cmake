@@ -16,6 +16,11 @@ endif()
 if(MODE STREQUAL "package")
   run(${CMAKE_COMMAND} --install ${BUILD_DIR} ${config} --prefix ${work}/installed)
   list(APPEND arguments -DCMAKE_PREFIX_PATH=${work}/installed)
+  file(GLOB licences RELATIVE ${work}/installed/share/licenses/ugi-client
+    ${work}/installed/share/licenses/ugi-client/*)
+  if(NOT licences STREQUAL "LICENSE;nlohmann_json.txt")
+    message(FATAL_ERROR "the licences are not installed: ${licences}")
+  endif()
 elseif(JSON_SOURCE_DIR)
   # What has been downloaded for the library is taken for the consumer, too.
   list(APPEND arguments -DUGI_CLIENT_SOURCE_DIR=${SOURCE_DIR} -DUGI_CLIENT_FETCH_DEPENDENCIES=ON

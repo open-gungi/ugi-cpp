@@ -46,6 +46,20 @@ if(UGI_CLIENT_INSTALL AND NOT CMAKE_CROSSCOMPILING)
   endforeach()
 endif()
 
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_CROSSCOMPILING)
+  add_test(NAME build-type COMMAND ${CMAKE_COMMAND}
+    -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/build-type
+    -DGENERATOR=${CMAKE_GENERATOR} -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
+    -DJSON_DIR=${nlohmann_json_DIR} -DJSON_SOURCE_DIR=${nlohmann_json_SOURCE_DIR}
+    -P ${CMAKE_CURRENT_LIST_DIR}/build_type.cmake)
+endif()
+
+if(BUILD_SHARED_LIBS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_test(NAME exports COMMAND ${CMAKE_COMMAND}
+    -DNM=${CMAKE_NM} -DLIBRARY=$<TARGET_FILE:ugi-client>
+    -P ${CMAKE_CURRENT_LIST_DIR}/exports.cmake)
+endif()
+
 find_program(QUICKTYPE quicktype)
 find_program(JQ jq)
 find_program(CLANG_FORMAT clang-format)

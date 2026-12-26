@@ -31,6 +31,7 @@
           cmakeFlags = [ (lib.cmakeBool "UGI_CLIENT_BUILD_TESTS" false) ];
           meta = {
             description = "Client library for the Universal Gungi Interface";
+            homepage = "https://github.com/open-gungi/ugi-cpp";
             license = lib.licenses.mit;
           };
         };
@@ -121,6 +122,13 @@
           build = library pkgs pkgs.stdenv;
           tests = tested pkgs pkgs.stdenv "";
           tests-clang-libcxx = tested pkgs pkgs.llvmPackages.libcxxStdenv "";
+          tests-shared = (tested pkgs pkgs.stdenv "").overrideAttrs (old: {
+            cmakeFlags = old.cmakeFlags ++ [
+              (lib.cmakeBool "BUILD_SHARED_LIBS" true)
+              # So that the tests find it where it has been built.
+              (lib.cmakeBool "CMAKE_SKIP_BUILD_RPATH" false)
+            ];
+          });
           tests-address-sanitizer = tested pkgs pkgs.clangStdenv (sanitize "address,undefined");
           tests-thread-sanitizer = tested pkgs pkgs.clangStdenv (sanitize "thread");
 
