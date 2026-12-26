@@ -90,7 +90,20 @@
         };
       });
 
-      formatter = eachSystem (pkgs: pkgs.nixfmt-tree);
+      formatter = eachSystem (
+        pkgs:
+        pkgs.writeShellApplication {
+          name = "format";
+          runtimeInputs = [
+            pkgs.clang-tools
+            pkgs.nixfmt
+          ];
+          text = ''
+            nixfmt flake.nix
+            find include src tests examples -name '*.[ch]pp' -exec clang-format -i {} +
+          '';
+        }
+      );
 
       checks = eachSystem (
         pkgs:
@@ -120,9 +133,10 @@
             '';
             installPhase = "touch $out";
           });
-          format = run "format" [ pkgs.clang-tools pkgs.nixfmt ] ''
+          format = run "format" [ pkgs.clang-tools pkgs.nixfmt pkgs.shellcheck ] ''
             find include src tests examples -name '*.[ch]pp' -exec clang-format --dry-run -Werror {} +
             nixfmt --check flake.nix
+            shellcheck tools/generate.sh
           '';
           generated = run "generated" (generatorInputs pkgs) ''
             bash tools/generate.sh $TMPDIR/generated

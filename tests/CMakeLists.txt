@@ -20,6 +20,7 @@ target_link_libraries(ugi-tests PRIVATE
   $<TARGET_NAME_IF_EXISTS:ugi-client-warnings>)
 
 add_test(NAME library COMMAND ugi-tests)
+set_tests_properties(library PROPERTIES TIMEOUT 300)
 add_test(NAME example COMMAND best_move $<TARGET_FILE:ugi-test-engine>)
 set_tests_properties(example PROPERTIES PASS_REGULAR_EXPRESSION "best move: P\\*e3")
 add_test(NAME example-in-readme

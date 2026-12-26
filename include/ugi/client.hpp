@@ -24,6 +24,9 @@ class Connection;
 class Request;
 }  // namespace detail
 
+class Stream;
+struct StartOptions;
+
 /// The exit code of an engine: 128 + n if signal n ended it. Empty if it is not known, or if the
 /// library did not start the engine.
 using ExitCode = std::optional<int>;
@@ -180,8 +183,8 @@ class [[nodiscard]] Opening {
   [[nodiscard]] bool done() const;
 
  private:
-  friend Opening start(const std::string&, const std::vector<std::string>&, struct StartOptions);
-  friend Opening connect(std::unique_ptr<class Stream>, const ClientInfo&);
+  friend Opening start(const std::string&, const std::vector<std::string>&, StartOptions);
+  friend Opening connect(std::unique_ptr<Stream>, const ClientInfo&);
   explicit Opening(std::shared_ptr<detail::Connection> connection);
 
   Session session_;
@@ -196,7 +199,7 @@ struct StartOptions {
 };
 
 /// Starts an engine, never through a shell, and introduces the program to it. A command without a
-/// directory is looked up in PATH. All texts are UTF-8.
+/// directory is looked up in PATH, on Windows also where CreateProcess looks. All texts are UTF-8.
 /// Throws std::system_error, which names the command, if it cannot be started.
 Opening start(const std::string& command, const std::vector<std::string>& args = {},
               StartOptions options = {});

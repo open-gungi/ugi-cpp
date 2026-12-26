@@ -1,5 +1,7 @@
 #include "support.hpp"
 
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 #include <types_json.hpp>
@@ -29,6 +31,23 @@ bool is_unknown(const std::string& field) {
 }
 
 }  // namespace
+
+Limit::Limit(std::chrono::seconds limit)
+    : watch_([this, limit] {
+        const auto deadline = std::chrono::steady_clock::now() + limit;
+        while (!over_) {
+          if (std::chrono::steady_clock::now() > deadline) {
+            std::fputs("a test took too long\n", stderr);
+            std::abort();
+          }
+          std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+      }) {}
+
+Limit::~Limit() {
+  over_ = true;
+  watch_.join();
+}
 
 json read_json(const std::string& path_in_spec) {
   std::ifstream file(std::string(UGI_SPEC_DIR) + "/" + path_in_spec);

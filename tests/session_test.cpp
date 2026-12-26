@@ -72,6 +72,7 @@ class Table {
     return session;
   }
 
+  const Limit limit_{std::chrono::seconds(30)};
   FakeEngine engine_;
   ugi::Session session_;
 };
@@ -128,33 +129,28 @@ TEST_CASE("progress that nobody takes") {
   Table table;
   const ugi::Search search = table.session().search(kSearch);
   const json id = table.read()["id"];
-  const auto count_all = [&] {
-    std::int64_t last = 0;
-    int number = 0;
-    while (const auto progress = search.next_progress(milliseconds(0))) {
-      CHECK(*progress->stats->nodes > last);
-      last = *progress->stats->nodes;
-      ++number;
+  const auto tell = [&](int first, int last) {
+    for (int nodes = first; nodes <= last; ++nodes) {
+      table.tell_progress(id, nodes);
     }
-    return std::pair(number, last);
+    table.check_ping();
+  };
+  // Takes what waits: these numbers, and no others.
+  const auto check_waiting = [&](std::int64_t first, std::int64_t last) {
+    for (std::int64_t nodes = first; nodes <= last; ++nodes) {
+      const auto progress = search.next_progress(milliseconds(0));
+      REQUIRE(progress.has_value());
+      CHECK(progress->stats->nodes == nodes);
+    }
+    CHECK_FALSE(search.next_progress(milliseconds(1)).has_value());
   };
 
-  for (int nodes = 1; nodes <= 64; ++nodes) {
-    table.tell_progress(id, nodes);
-  }
-  table.check_ping();
-  CHECK(count_all() == std::pair(64, std::int64_t{64}));
-
-  for (int nodes = 1; nodes <= 5000; ++nodes) {
-    table.tell_progress(id, nodes);
-  }
-  table.check_ping();
-  const auto [number, last] = count_all();
-  CHECK(number >= 64);
-  CHECK(number <= 1000);
-  CHECK(last == 5000);
-
-  CHECK(search.next_progress(milliseconds(1)) == std::nullopt);
+  tell(1, 64);
+  check_waiting(1, 64);
+  tell(1, 65);
+  check_waiting(2, 65);
+  tell(1, 5000);
+  check_waiting(4937, 5000);
   CHECK_FALSE(search.done());
 }
 
@@ -291,6 +287,13 @@ TEST_CASE("results that the shared vectors do not have") {
   fails("search",
         {{"move", "done"}, {"lines", {{{"moves", {"done"}}, {"score", {{"cp", UINT64_MAX}}}}}}});
   fails("search", {{"move", "done"}, {"lines", nullptr}});
+}
+
+TEST_CASE("progress of a call that is no search") {
+  Table table;
+  const auto ping = table.session().ping();
+  table.tell_progress(table.read()["id"], 1);
+  CHECK(outcome_of([&] { return answer(ping); }) == json{{"fails", "broken"}});
 }
 
 TEST_CASE("an engine that breaks the protocol is quoted") {

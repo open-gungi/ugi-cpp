@@ -33,32 +33,6 @@ const ugi::SearchParams kSearch{.rules = kRules, .position = {}, .limits = {.tim
 const ugi::SearchParams kEndlessSearch{
     .rules = kRules, .position = {}, .limits = {.infinite = true}};
 
-// Ends the test program if a test stands still.
-class Limit {
- public:
-  explicit Limit(seconds limit)
-      : watch_([this, limit] {
-          const auto deadline = steady_clock::now() + limit;
-          while (!over_) {
-            if (steady_clock::now() > deadline) {
-              std::fputs("a test took too long\n", stderr);
-              std::abort();
-            }
-            std::this_thread::sleep_for(milliseconds(5));
-          }
-        }) {}
-  Limit(const Limit&) = delete;
-  Limit& operator=(const Limit&) = delete;
-  ~Limit() {
-    over_ = true;
-    watch_.join();
-  }
-
- private:
-  std::atomic<bool> over_ = false;
-  std::thread watch_;
-};
-
 ugi::Session start(const std::vector<std::string>& args, ugi::StartOptions options = {}) {
   return ugi::start(kEngine, args, std::move(options)).wait();
 }

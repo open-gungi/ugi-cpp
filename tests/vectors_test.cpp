@@ -42,6 +42,7 @@ void respond(FakeEngine& engine, const char* field, const json& value) {
 
 // Has an engine answer the fitting call with this value, and tells how that call ended.
 json play(const std::string& type, const json& value) {
+  const Limit limit(std::chrono::seconds(30));
   FakeEngine engine;
   ugi::Opening opening = ugi::connect(engine.stream());
   const bool is_initialize = type == "InitializeResult";

@@ -278,7 +278,7 @@ struct SignalsBlocked::State {
 // A write to an engine that is gone raises SIGPIPE in the thread that writes.
 SignalsBlocked::SignalsBlocked() : state_(std::make_unique<State>()) {
   sigset_t all;
-  ::sigfillset(&all);
+  sigfillset(&all);  // A macro on some systems.
   ::pthread_sigmask(SIG_SETMASK, &all, &state_->before);
 }
 

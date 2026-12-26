@@ -15,7 +15,9 @@ using detail::End;
 using detail::Method;
 using detail::Request;
 
-const End kTimeout{Failure::timeout, "the time limit passed"};
+End timed_out() {
+  return {Failure::timeout, "the time limit passed"};
+}
 
 }  // namespace
 
@@ -37,7 +39,7 @@ T Call<T>::wait() const {
 template <class T>
 T Call<T>::wait_for(std::chrono::milliseconds limit) const {
   if (!request_->wait(limit)) {
-    request_->finish(kTimeout);
+    request_->finish(timed_out());
   }
   return wait();
 }
@@ -80,7 +82,7 @@ SearchResult Search::wait() const {
 
 SearchResult Search::wait_for(std::chrono::milliseconds limit) const {
   if (!request_->wait(limit)) {
-    connection_->give_up(*request_, kTimeout);
+    connection_->give_up(*request_, timed_out());
   }
   return wait();
 }
@@ -166,7 +168,7 @@ Session Opening::wait() {
 
 Session Opening::wait_for(std::chrono::milliseconds limit) {
   if (session_.connection_ && !session_.connection_->opening()->wait(limit)) {
-    session_.connection_->give_up(*session_.connection_->opening(), kTimeout);
+    session_.connection_->give_up(*session_.connection_->opening(), timed_out());
     session_.connection_->close();
   }
   return wait();

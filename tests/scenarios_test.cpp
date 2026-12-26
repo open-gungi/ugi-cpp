@@ -341,6 +341,10 @@ class Play {
       std::this_thread::sleep_for(milliseconds(1));
     }
     CHECK_MESSAGE(as_expected(taken.nodes()), json(taken.nodes()).dump().substr(0, 400));
+    if (is_over) {
+      // Nor has anything come since.
+      CHECK_FALSE(searches_.at(step["progress"])->next_progress(milliseconds(0)).has_value());
+    }
   }
 
   const json& setups_;

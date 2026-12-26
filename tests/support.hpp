@@ -2,10 +2,26 @@
 
 #pragma once
 
+#include <atomic>
+#include <chrono>
 #include <functional>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <thread>
 #include <ugi/client.hpp>
+
+// Ends the test program if a test stands still.
+class Limit {
+ public:
+  explicit Limit(std::chrono::seconds limit);
+  Limit(const Limit&) = delete;
+  Limit& operator=(const Limit&) = delete;
+  ~Limit();
+
+ private:
+  std::atomic<bool> over_ = false;
+  std::thread watch_;
+};
 
 nlohmann::json read_json(const std::string& path_in_spec);
 

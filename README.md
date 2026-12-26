@@ -21,7 +21,9 @@ target_link_libraries(your_program PRIVATE ugi::client)
 `add_subdirectory` does as well. As an installed package:
 
 ```sh
-cmake -S . -B build && cmake --build build && cmake --install build --prefix <where>
+cmake -S . -B build -DUGI_CLIENT_BUILD_TESTS=OFF
+cmake --build build
+cmake --install build --prefix <where>
 ```
 
 ```cmake
@@ -97,11 +99,16 @@ They need [doctest](https://github.com/doctest/doctest). With `-DUGI_CLIENT_FETC
 | `example`, `example-in-readme` | The example above runs, and is the one that you read. |
 | `consumer-package`, `consumer-subdirectory` | A small project uses the library in both ways. |
 | `spec-unchanged` | `spec/` is as it came. |
-| `generated-types` | `generated/` is what the generator makes today. |
+| `generated-types` | `generated/` is what the generator makes today. Left out if the generator is not installed. |
 
 `nix flake check` runs them with GCC and with Clang and libc++, with the address, undefined-behaviour and thread sanitizers, and checks the format, clang-tidy, and that the library compiles for Windows.
 
-TESTED
+### What has been tested where
+
+- **Linux, x86_64**: all of the above.
+- **Windows**: compiled with MinGW-w64 (GCC 15) by `nix flake check`. The test `library`, with its real child processes, passed under Wine 11, by hand. It has not been compiled with MSVC, and never run on Windows itself.
+- **macOS**: the sources pass the compiler (Clang 21, `-fsyntax-only`) with the headers of the macOS 14 SDK, by hand. It has not been linked or run there.
+- **Linux, aarch64**: the flake evaluates, no more.
 
 ## Working on it
 
