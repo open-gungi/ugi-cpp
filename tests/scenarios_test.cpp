@@ -161,6 +161,10 @@ class Play {
       CHECK(outcomes_.at(step["open"]).wait_for(kLook) == std::future_status::timeout);
     } else if (step.contains("silent")) {
       CHECK(engine_.read(kLook) == std::nullopt);
+    } else if (step.contains("engineStopsReading")) {
+      engine_.take_input(false);
+    } else if (step.contains("engineReadsOn")) {
+      engine_.take_input(true);
     } else if (step.contains("engineEnds")) {
       engine_.end_output();
     } else if (step.contains("inputClosed")) {

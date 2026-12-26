@@ -95,7 +95,7 @@ They need [doctest](https://github.com/doctest/doctest). With `-DUGI_CLIENT_FETC
 
 | Test | What it shows |
 |---|---|
-| `library` | The shared scenarios and vectors of `spec/client`, against an engine in memory; the tests P1 to P15 of `spec/client/client.md`, against the program `tests/engine.cpp`; and what is particular to this library. |
+| `library` | The shared scenarios and vectors of `spec/client`, against an engine in memory; the tests P1 to P17 of `spec/client/client.md`, against the program `tests/engine.cpp`; and what is particular to this library. |
 | `example`, `example-in-readme` | The example above runs, and is the one that you read. |
 | `consumer-package`, `consumer-subdirectory` | A small project uses the library in both ways. |
 | `spec-unchanged` | `spec/` is as it came. |

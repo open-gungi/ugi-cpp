@@ -1,4 +1,4 @@
-// Engines that run as real programs: P1 to P15 of spec/client/client.md.
+// Engines that run as real programs: P1 to P17 of spec/client/client.md.
 
 #include <doctest/doctest.h>
 
@@ -63,7 +63,8 @@ milliseconds time_of(Work work) {
   return std::chrono::duration_cast<milliseconds>(steady_clock::now() - begin);
 }
 
-ugi::SessionError failure_of(const ugi::Call<void>& call) {
+template <class Waited>
+ugi::SessionError failure_of(const Waited& call) {
   try {
     call.wait();
   } catch (const ugi::SessionError& error) {
@@ -71,6 +72,18 @@ ugi::SessionError failure_of(const ugi::Call<void>& call) {
   }
   FAIL("the call has not failed");
   throw;
+}
+
+// 200 searches, each with a message of more than 10 KiB.
+std::vector<ugi::Search> search_much(const ugi::Session& session) {
+  ugi::SearchParams params = kSearch;
+  params.game = std::string(std::size_t{10} * 1024, 'a');
+  std::vector<ugi::Search> searches;
+  for (int seed = 1; seed <= 200; ++seed) {
+    params.seed = seed;
+    searches.push_back(session.search(params));
+  }
+  return searches;
 }
 
 }  // namespace
@@ -275,4 +288,27 @@ TEST_CASE("P15: the session goes away") {
     session.ping().wait();
   }
   CHECK_FALSE(is_running(engine));
+}
+
+TEST_CASE("P16: quit behind what waits") {
+  const Limit limit(seconds(10));
+  const ugi::Session session = start({"late"});
+  const auto searches = search_much(session);
+  CHECK(session.close().wait() == 0);
+}
+
+TEST_CASE("P17: an engine that never reads again") {
+  const Limit limit(seconds(10));
+  const ugi::Session session = start({"reading nothing"});
+  const int engine = process_id(session);
+  const auto searches = search_much(session);
+  ugi::ExitCode exit_code;
+  const auto time = time_of([&] { exit_code = session.close().wait(); });
+  CHECK(exit_code == std::nullopt);
+  CHECK(time >= milliseconds(1900));
+  CHECK(time <= seconds(5));
+  CHECK_FALSE(is_running(engine));
+  for (const ugi::Search& search : searches) {
+    CHECK(failure_of(search).why() == ugi::Failure::closed);
+  }
 }

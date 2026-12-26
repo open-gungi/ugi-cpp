@@ -51,6 +51,11 @@ class Engine {
     std::string line;
     while (std::getline(std::cin, line)) {
       const json message = json::parse(line);
+      if (behaviour_ == "late" && message["method"] != "initialize") {
+        read_.push_back(
+            {message["method"], message.value("params", json::object()).value("seed", 0)});
+        continue;
+      }
       if (message["method"] == "quit") {
         if (behaviour_ == "stubborn" || behaviour_ == "deaf to quit") {
           continue;
@@ -62,10 +67,20 @@ class Engine {
     if (behaviour_ == "stubborn") {
       std::this_thread::sleep_for(std::chrono::minutes(10));
     }
-    return 0;
+    return behaviour_ == "late" && !has_read_all() ? 1 : 0;
   }
 
  private:
+  // 200 searches in their order, then `quit`, and nothing else?
+  bool has_read_all() const {
+    json expected = json::array();
+    for (int seed = 1; seed <= 200; ++seed) {
+      expected.push_back({"search", seed});
+    }
+    expected.push_back({"quit", 0});
+    return read_ == expected;
+  }
+
   void take(const json& message) {
     const std::string method = message["method"];
     if (method == "initialize") {
@@ -109,6 +124,8 @@ class Engine {
     } else if (behaviour_ == "closing its input") {
       std::fclose(stdin);
       std::this_thread::sleep_for(std::chrono::minutes(10));
+    } else if (behaviour_ == "late") {
+      std::this_thread::sleep_for(std::chrono::milliseconds(300));
     } else if (behaviour_ == "reading nothing") {
       std::this_thread::sleep_for(std::chrono::minutes(10));
     } else if (behaviour_ == "reading late") {
@@ -145,6 +162,7 @@ class Engine {
   std::string behaviour_;
   std::vector<std::string> args_;
   json running_;  // The search that waits for `stop`.
+  json read_ = json::array();
 };
 
 }  // namespace
