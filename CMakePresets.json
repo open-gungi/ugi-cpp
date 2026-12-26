@@ -1,0 +1,41 @@
+{
+  "version": 5,
+  "configurePresets": [
+    {
+      "name": "dev",
+      "description": "Tests, and warnings as errors",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "address",
+      "description": "The same with the address and undefined-behaviour sanitizers",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build-address",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=all"
+      }
+    },
+    {
+      "name": "thread",
+      "description": "The same with the thread sanitizer",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build-thread",
+      "cacheVariables": { "CMAKE_CXX_FLAGS": "-fsanitize=thread" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "address", "configurePreset": "address" },
+    { "name": "thread", "configurePreset": "thread" }
+  ],
+  "testPresets": [
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
+    { "name": "address", "configurePreset": "address", "output": { "outputOnFailure": true } },
+    { "name": "thread", "configurePreset": "thread", "output": { "outputOnFailure": true } }
+  ]
+}
