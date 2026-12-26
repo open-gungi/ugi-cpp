@@ -343,6 +343,28 @@ TEST_CASE("closing again after a time limit") {
   CHECK(table.session().close().wait() == std::nullopt);
 }
 
+TEST_CASE("a program that looks again and again and never waits") {
+  Table table;
+  const ugi::Search search = table.session().search(kSearch);
+  const json id = table.read()["id"];
+  std::thread engine([&] {
+    for (int nodes = 1; nodes <= 50; ++nodes) {
+      table.tell_progress(id, nodes);
+    }
+    table.write({{"id", id}, {"result", {{"move", "done"}}}});
+  });
+  while (!search.done()) {
+    std::this_thread::yield();
+  }
+  std::int64_t taken = 0;
+  while (const auto progress = search.next_progress(milliseconds(0))) {
+    CHECK(progress->stats->nodes == ++taken);
+  }
+  CHECK(taken == 50);
+  CHECK(search.wait_for(milliseconds(0)).move == "done");
+  engine.join();
+}
+
 TEST_CASE("threads that wait when the session goes away") {
   FakeEngine engine;
   std::vector<std::thread> threads;
