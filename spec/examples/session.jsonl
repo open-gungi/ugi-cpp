@@ -1,0 +1,10 @@
+{"from":"client","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"versions":["0.1"],"client":{"name":"Match runner","version":"1.0"}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":1,"result":{"version":"0.1","engine":{"name":"Example","version":"2.3"},"rules":[{"format":"advanced","ruleset":"ligungi-0.26"}],"limits":["timeMs","nodes"],"features":[],"options":[{"name":"threads","type":"integer","default":1,"min":1,"max":64}]}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":2,"method":"setOptions","params":{"options":{"threads":4}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":3,"method":"search","params":{"game":"g1","rules":{"format":"advanced","ruleset":"ligungi-0.26"},"position":{"moves":["M*e1","M*e9"]},"limits":{"timeMs":2000}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","method":"progress","params":{"search":3,"lines":[{"moves":["F*d2","F*f8"],"score":{"wdl":[0.5,0.18,0.32]}}],"stats":{"nodes":410,"timeMs":1000}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":3,"result":{"move":"P*e3","lines":[{"moves":["P*e3","P*e7"],"score":{"wdl":[0.51,0.17,0.32]}}],"stats":{"nodes":830,"timeMs":1990}}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":4,"method":"search","params":{"game":"g1","rules":{"format":"advanced","ruleset":"ligungi-0.26"},"position":{"moves":["M*e1","M*e9","P*e3","P*e2"]},"limits":{"timeMs":2000}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":4,"error":{"code":5,"message":"move 4, P*e2, is not legal: Black places on ranks 7 to 9","data":{"kind":"illegalMove","index":3,"move":"P*e2"}}}}
+{"from":"client","message":{"jsonrpc":"2.0","method":"quit"}}

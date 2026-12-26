@@ -1,0 +1,951 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Ugi",
+ "description": "Made by tools/make_types.py from ugi.schema.json, for code generators only. On the wire each entry is what stands in params, result or error of a message.",
+ "type": "object",
+ "properties": {
+  "initialize": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "$ref": "#/$defs/InitializeParams"
+    },
+    "result": {
+     "$ref": "#/$defs/InitializeResult"
+    }
+   },
+   "required": [
+    "params",
+    "result"
+   ]
+  },
+  "ping": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "$ref": "#/$defs/PingParams"
+    },
+    "result": {
+     "$ref": "#/$defs/PingResult"
+    }
+   },
+   "required": [
+    "params",
+    "result"
+   ]
+  },
+  "setOptions": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "$ref": "#/$defs/SetOptionsParams"
+    },
+    "result": {
+     "$ref": "#/$defs/SetOptionsResult"
+    }
+   },
+   "required": [
+    "params",
+    "result"
+   ]
+  },
+  "legalMoves": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "$ref": "#/$defs/LegalMovesParams"
+    },
+    "result": {
+     "$ref": "#/$defs/LegalMovesResult"
+    }
+   },
+   "required": [
+    "params",
+    "result"
+   ]
+  },
+  "search": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "$ref": "#/$defs/SearchParams"
+    },
+    "result": {
+     "$ref": "#/$defs/SearchResult"
+    }
+   },
+   "required": [
+    "params",
+    "result"
+   ]
+  },
+  "stop": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "$ref": "#/$defs/StopParams"
+    },
+    "result": {
+     "$ref": "#/$defs/StopResult"
+    }
+   },
+   "required": [
+    "params",
+    "result"
+   ]
+  },
+  "ponderHit": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "$ref": "#/$defs/PonderHitParams"
+    },
+    "result": {
+     "$ref": "#/$defs/PonderHitResult"
+    }
+   },
+   "required": [
+    "params",
+    "result"
+   ]
+  },
+  "progress": {
+   "$ref": "#/$defs/ProgressParams"
+  },
+  "error": {
+   "$ref": "#/$defs/Error"
+  }
+ },
+ "required": [
+  "error",
+  "initialize",
+  "legalMoves",
+  "ping",
+  "ponderHit",
+  "progress",
+  "search",
+  "setOptions",
+  "stop"
+ ],
+ "$defs": {
+  "ClientInfo": {
+   "title": "ClientInfo",
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "version": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "Clock": {
+   "title": "Clock",
+   "type": "object",
+   "properties": {
+    "white": {
+     "$ref": "#/$defs/PlayerClock"
+    },
+    "black": {
+     "$ref": "#/$defs/PlayerClock"
+    }
+   },
+   "required": [
+    "white",
+    "black"
+   ],
+   "additionalProperties": false
+  },
+  "Color": {
+   "title": "Color",
+   "enum": [
+    "white",
+    "black"
+   ],
+   "type": "string"
+  },
+  "Drafting": {
+   "title": "Drafting",
+   "type": "object",
+   "properties": {
+    "white": {
+     "type": "boolean"
+    },
+    "black": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "white",
+    "black"
+   ],
+   "additionalProperties": false
+  },
+  "EngineInfo": {
+   "title": "EngineInfo",
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "version": {
+     "type": "string"
+    },
+    "author": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "Error": {
+   "title": "Error",
+   "type": "object",
+   "description": "Section 9.",
+   "properties": {
+    "code": {
+     "type": "integer"
+    },
+    "message": {
+     "type": "string"
+    },
+    "data": {
+     "$ref": "#/$defs/ErrorData"
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "data"
+   ]
+  },
+  "ErrorData": {
+   "title": "ErrorData",
+   "type": "object",
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "parseError",
+      "invalidRequest",
+      "unknownMethod",
+      "invalidParams",
+      "engineFailure",
+      "notInitialized",
+      "unsupportedVersion",
+      "unsupportedRules",
+      "invalidPosition",
+      "illegalMove",
+      "gameOver",
+      "busy",
+      "cancelled",
+      "unsupportedFeature",
+      "invalidOption"
+     ]
+    },
+    "field": {
+     "type": "string"
+    },
+    "setting": {
+     "type": "string"
+    },
+    "index": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "move": {
+     "type": "string"
+    },
+    "in": {
+     "type": "string"
+    },
+    "status": {
+     "$ref": "#/$defs/Status"
+    },
+    "feature": {
+     "type": "string"
+    },
+    "option": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind"
+   ]
+  },
+  "Format": {
+   "title": "Format",
+   "enum": [
+    "intro",
+    "beginner",
+    "intermediate",
+    "advanced"
+   ],
+   "type": "string"
+  },
+  "Hand": {
+   "title": "Hand",
+   "type": "object",
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 1
+   }
+  },
+  "Hands": {
+   "title": "Hands",
+   "type": "object",
+   "properties": {
+    "white": {
+     "$ref": "#/$defs/Hand"
+    },
+    "black": {
+     "$ref": "#/$defs/Hand"
+    }
+   },
+   "required": [
+    "white",
+    "black"
+   ],
+   "additionalProperties": false
+  },
+  "Id": {
+   "title": "Id",
+   "type": [
+    "string",
+    "integer"
+   ]
+  },
+  "InitializeParams": {
+   "title": "InitializeParams",
+   "type": "object",
+   "properties": {
+    "versions": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "client": {
+     "$ref": "#/$defs/ClientInfo"
+    }
+   },
+   "required": [
+    "versions",
+    "client"
+   ]
+  },
+  "InitializeResult": {
+   "title": "InitializeResult",
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "engine": {
+     "$ref": "#/$defs/EngineInfo"
+    },
+    "rules": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/SupportedRules"
+     },
+     "minItems": 1
+    },
+    "customRules": {
+     "type": "boolean"
+    },
+    "limits": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "timeMs, nodes, depth, clock"
+    },
+    "features": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "ponder, lines, only, seed"
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Option"
+     }
+    }
+   },
+   "required": [
+    "version",
+    "engine",
+    "rules",
+    "limits",
+    "features",
+    "options"
+   ]
+  },
+  "LegalMovesParams": {
+   "title": "LegalMovesParams",
+   "type": "object",
+   "properties": {
+    "rules": {
+     "$ref": "#/$defs/Rules"
+    },
+    "position": {
+     "$ref": "#/$defs/Position"
+    }
+   },
+   "required": [
+    "rules",
+    "position"
+   ],
+   "additionalProperties": false
+  },
+  "LegalMovesResult": {
+   "title": "LegalMovesResult",
+   "type": "object",
+   "properties": {
+    "moves": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Move"
+     }
+    },
+    "turn": {
+     "$ref": "#/$defs/Color"
+    },
+    "status": {
+     "$ref": "#/$defs/Status"
+    }
+   },
+   "required": [
+    "moves",
+    "status"
+   ]
+  },
+  "Limits": {
+   "title": "Limits",
+   "type": "object",
+   "description": "Section 4.5.",
+   "properties": {
+    "timeMs": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "nodes": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "depth": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "clock": {
+     "$ref": "#/$defs/Clock"
+    },
+    "infinite": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Line": {
+   "title": "Line",
+   "type": "object",
+   "properties": {
+    "moves": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Move"
+     },
+     "minItems": 1
+    },
+    "score": {
+     "$ref": "#/$defs/Score"
+    }
+   },
+   "required": [
+    "moves"
+   ]
+  },
+  "Move": {
+   "title": "Move",
+   "type": "string",
+   "description": "Section 6.4."
+  },
+  "Option": {
+   "title": "Option",
+   "type": "object",
+   "description": "Section 8.",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "description": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string",
+     "description": "boolean, integer, number, string, choice"
+    },
+    "default": {
+     "type": [
+      "boolean",
+      "integer",
+      "number",
+      "string"
+     ]
+    },
+    "min": {
+     "type": [
+      "integer",
+      "number"
+     ]
+    },
+    "max": {
+     "type": [
+      "integer",
+      "number"
+     ]
+    },
+    "choices": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    }
+   },
+   "required": [
+    "name",
+    "type",
+    "default"
+   ]
+  },
+  "PingParams": {
+   "title": "PingParams",
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {}
+  },
+  "PingResult": {
+   "title": "PingResult",
+   "type": "object",
+   "properties": {}
+  },
+  "PlayerClock": {
+   "title": "PlayerClock",
+   "type": "object",
+   "properties": {
+    "remainingMs": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "incrementMs": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "byoyomiMs": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "required": [
+    "remainingMs"
+   ],
+   "additionalProperties": false
+  },
+  "PonderHitParams": {
+   "title": "PonderHitParams",
+   "type": "object",
+   "properties": {
+    "search": {
+     "$ref": "#/$defs/Id"
+    },
+    "clock": {
+     "$ref": "#/$defs/Clock"
+    }
+   },
+   "required": [
+    "search"
+   ],
+   "additionalProperties": false
+  },
+  "PonderHitResult": {
+   "title": "PonderHitResult",
+   "type": "object",
+   "properties": {}
+  },
+  "Position": {
+   "title": "Position",
+   "type": "object",
+   "description": "Section 6.",
+   "properties": {
+    "start": {
+     "$ref": "#/$defs/Start"
+    },
+    "moves": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Moves of section 6.4. Text that is none is no error of the message: the engine answers illegalMove."
+    }
+   },
+   "required": [
+    "moves"
+   ],
+   "additionalProperties": false
+  },
+  "ProgressParams": {
+   "title": "ProgressParams",
+   "type": "object",
+   "properties": {
+    "search": {
+     "$ref": "#/$defs/Id"
+    },
+    "lines": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Line"
+     }
+    },
+    "stats": {
+     "$ref": "#/$defs/Stats"
+    }
+   },
+   "required": [
+    "search"
+   ]
+  },
+  "Rules": {
+   "title": "Rules",
+   "type": "object",
+   "description": "Section 5.",
+   "properties": {
+    "format": {
+     "$ref": "#/$defs/Format"
+    },
+    "ruleset": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "$ref": "#/$defs/RulesetSettings"
+      }
+     ]
+    }
+   },
+   "required": [
+    "format",
+    "ruleset"
+   ],
+   "additionalProperties": false
+  },
+  "RulesetSettings": {
+   "title": "RulesetSettings",
+   "type": "object",
+   "description": "Section 5.2. A missing setting has its value of ligungi-0.26.",
+   "properties": {
+    "draftDone": {
+     "enum": [
+      "own-turn",
+      "with-placement"
+     ],
+     "type": "string"
+    },
+    "draftEnd": {
+     "enum": [
+      "second-player-done",
+      "both-done",
+      "all-placed"
+     ],
+     "type": "string"
+    },
+    "firstMove": {
+     "enum": [
+      "first-player",
+      "second-player",
+      "first-done",
+      "last-done"
+     ],
+     "type": "string"
+    },
+    "betrayal": {
+     "enum": [
+      "all",
+      "any",
+      "any-if-all"
+     ],
+     "type": "string"
+    },
+    "exposeMarshal": {
+     "type": "boolean"
+    },
+    "plyLimit": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1
+    }
+   },
+   "additionalProperties": false
+  },
+  "Score": {
+   "title": "Score",
+   "type": "object",
+   "description": "Section 7.",
+   "properties": {
+    "wdl": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "cp": {
+     "type": "integer"
+    },
+    "mate": {
+     "type": "integer"
+    }
+   }
+  },
+  "SearchParams": {
+   "title": "SearchParams",
+   "type": "object",
+   "properties": {
+    "rules": {
+     "$ref": "#/$defs/Rules"
+    },
+    "position": {
+     "$ref": "#/$defs/Position"
+    },
+    "limits": {
+     "$ref": "#/$defs/Limits"
+    },
+    "game": {
+     "type": "string"
+    },
+    "progress": {
+     "type": "boolean"
+    },
+    "lines": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "only": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "ponder": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "rules",
+    "position",
+    "limits"
+   ],
+   "additionalProperties": false
+  },
+  "SearchResult": {
+   "title": "SearchResult",
+   "type": "object",
+   "properties": {
+    "move": {
+     "$ref": "#/$defs/Move"
+    },
+    "lines": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Line"
+     }
+    },
+    "stats": {
+     "$ref": "#/$defs/Stats"
+    }
+   },
+   "required": [
+    "move"
+   ]
+  },
+  "SetOptionsParams": {
+   "title": "SetOptionsParams",
+   "type": "object",
+   "properties": {
+    "options": {
+     "type": "object",
+     "additionalProperties": {
+      "type": [
+       "boolean",
+       "integer",
+       "number",
+       "string"
+      ]
+     }
+    }
+   },
+   "required": [
+    "options"
+   ],
+   "additionalProperties": false
+  },
+  "SetOptionsResult": {
+   "title": "SetOptionsResult",
+   "type": "object",
+   "properties": {}
+  },
+  "Start": {
+   "title": "Start",
+   "type": "object",
+   "description": "Section 6.2.",
+   "properties": {
+    "board": {
+     "type": "string",
+     "pattern": "^(([1-9]|[1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\))([1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\)))*[1-9]?)/){8}([1-9]|[1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\))([1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\)))*[1-9]?)$"
+    },
+    "hands": {
+     "$ref": "#/$defs/Hands"
+    },
+    "turn": {
+     "$ref": "#/$defs/Color"
+    },
+    "drafting": {
+     "$ref": "#/$defs/Drafting"
+    },
+    "firstPlayer": {
+     "$ref": "#/$defs/Color"
+    },
+    "ply": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "required": [
+    "board",
+    "hands",
+    "turn"
+   ],
+   "additionalProperties": false
+  },
+  "Stats": {
+   "title": "Stats",
+   "type": "object",
+   "properties": {
+    "nodes": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "depth": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "timeMs": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "Status": {
+   "title": "Status",
+   "type": "object",
+   "description": "Section 5.4. `winner` and `reason` are there if `over` is true; `winner` is null for a draw.",
+   "properties": {
+    "over": {
+     "type": "boolean"
+    },
+    "winner": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Color"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "enum": [
+      "marshal-captured",
+      "ply-limit",
+      "mate",
+      "stalemate",
+      "repetition",
+      "insufficient-material"
+     ]
+    }
+   },
+   "required": [
+    "over"
+   ]
+  },
+  "StopParams": {
+   "title": "StopParams",
+   "type": "object",
+   "properties": {
+    "search": {
+     "$ref": "#/$defs/Id"
+    },
+    "discard": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "search"
+   ],
+   "additionalProperties": false
+  },
+  "StopResult": {
+   "title": "StopResult",
+   "type": "object",
+   "properties": {
+    "stopped": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "stopped"
+   ]
+  },
+  "SupportedRules": {
+   "title": "SupportedRules",
+   "type": "object",
+   "properties": {
+    "format": {
+     "type": "string"
+    },
+    "ruleset": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "format",
+    "ruleset"
+   ]
+  }
+ }
+}

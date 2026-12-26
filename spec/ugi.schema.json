@@ -1,0 +1,1765 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Universal Gungi Interface 0.1 (draft)",
+ "description": "The messages of ugi.md. A line on the wire is a ClientMessage or an EngineMessage; the result in a SuccessResponse is the *Result of the request's method.",
+ "anyOf": [
+  {
+   "$ref": "#/$defs/ClientMessage"
+  },
+  {
+   "$ref": "#/$defs/EngineMessage"
+  }
+ ],
+ "$defs": {
+  "Id": {
+   "type": [
+    "string",
+    "integer"
+   ],
+   "minimum": -9007199254740991,
+   "maximum": 9007199254740991
+  },
+  "Color": {
+   "enum": [
+    "white",
+    "black"
+   ]
+  },
+  "Move": {
+   "type": "string",
+   "pattern": "^(done|[MGLJSNRYFPCAKT]\\*[a-i][1-9](\\^(1|2|12))?!?|[a-i][1-9][a-i][1-9](x|=(\\^(1|2|12))?)?)$",
+   "description": "Section 6.4."
+  },
+  "Format": {
+   "enum": [
+    "intro",
+    "beginner",
+    "intermediate",
+    "advanced"
+   ]
+  },
+  "RulesetSettings": {
+   "type": "object",
+   "description": "Section 5.2. A missing setting has its value of ligungi-0.26.",
+   "properties": {
+    "draftDone": {
+     "enum": [
+      "own-turn",
+      "with-placement"
+     ]
+    },
+    "draftEnd": {
+     "enum": [
+      "second-player-done",
+      "both-done",
+      "all-placed"
+     ]
+    },
+    "firstMove": {
+     "enum": [
+      "first-player",
+      "second-player",
+      "first-done",
+      "last-done"
+     ]
+    },
+    "betrayal": {
+     "enum": [
+      "all",
+      "any",
+      "any-if-all"
+     ]
+    },
+    "exposeMarshal": {
+     "type": "boolean"
+    },
+    "plyLimit": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1,
+     "maximum": 9007199254740991
+    }
+   },
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "Rules": {
+   "type": "object",
+   "description": "Section 5.",
+   "properties": {
+    "format": {
+     "$ref": "#/$defs/Format"
+    },
+    "ruleset": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "$ref": "#/$defs/RulesetSettings"
+      }
+     ]
+    }
+   },
+   "required": [
+    "format",
+    "ruleset"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "Hand": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[MGLJSNRYFPCAKT]$"
+   },
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 9007199254740991
+   }
+  },
+  "Start": {
+   "type": "object",
+   "description": "Section 6.2.",
+   "properties": {
+    "board": {
+     "type": "string",
+     "pattern": "^(([1-9]|[1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\))([1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\)))*[1-9]?)/){8}([1-9]|[1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\))([1-9]?([MGLJSNRYFPCAKTmgljsnryfpcakt]|\\([MGLJSNRYFPCAKTmgljsnryfpcakt]{2,3}\\)))*[1-9]?)$"
+    },
+    "hands": {
+     "type": "object",
+     "properties": {
+      "white": {
+       "$ref": "#/$defs/Hand"
+      },
+      "black": {
+       "$ref": "#/$defs/Hand"
+      }
+     },
+     "required": [
+      "white",
+      "black"
+     ],
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    },
+    "turn": {
+     "$ref": "#/$defs/Color"
+    },
+    "drafting": {
+     "type": "object",
+     "properties": {
+      "white": {
+       "type": "boolean"
+      },
+      "black": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "white",
+      "black"
+     ],
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    },
+    "firstPlayer": {
+     "$ref": "#/$defs/Color"
+    },
+    "ply": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    }
+   },
+   "required": [
+    "board",
+    "hands",
+    "turn"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "Position": {
+   "type": "object",
+   "description": "Section 6.",
+   "properties": {
+    "start": {
+     "$ref": "#/$defs/Start"
+    },
+    "moves": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Moves of section 6.4. Text that is none is no error of the message: the engine answers illegalMove."
+    }
+   },
+   "required": [
+    "moves"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "PlayerClock": {
+   "type": "object",
+   "properties": {
+    "remainingMs": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "incrementMs": {
+     "type": "integer",
+     "minimum": 0,
+     "default": 0,
+     "maximum": 9007199254740991
+    },
+    "byoyomiMs": {
+     "type": "integer",
+     "minimum": 0,
+     "default": 0,
+     "maximum": 9007199254740991
+    }
+   },
+   "required": [
+    "remainingMs"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "Clock": {
+   "type": "object",
+   "properties": {
+    "white": {
+     "$ref": "#/$defs/PlayerClock"
+    },
+    "black": {
+     "$ref": "#/$defs/PlayerClock"
+    }
+   },
+   "required": [
+    "white",
+    "black"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "Limits": {
+   "type": "object",
+   "description": "Section 4.5.",
+   "properties": {
+    "timeMs": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "nodes": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "depth": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "clock": {
+     "$ref": "#/$defs/Clock"
+    },
+    "infinite": {
+     "const": true
+    }
+   },
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false,
+   "if": {
+    "required": [
+     "infinite"
+    ]
+   },
+   "then": {
+    "not": {
+     "anyOf": [
+      {
+       "required": [
+        "timeMs"
+       ]
+      },
+      {
+       "required": [
+        "nodes"
+       ]
+      },
+      {
+       "required": [
+        "depth"
+       ]
+      },
+      {
+       "required": [
+        "clock"
+       ]
+      }
+     ]
+    }
+   },
+   "anyOf": [
+    {
+     "required": [
+      "timeMs"
+     ]
+    },
+    {
+     "required": [
+      "nodes"
+     ]
+    },
+    {
+     "required": [
+      "depth"
+     ]
+    },
+    {
+     "required": [
+      "clock"
+     ]
+    },
+    {
+     "required": [
+      "infinite"
+     ]
+    }
+   ]
+  },
+  "Score": {
+   "type": "object",
+   "description": "Section 7.",
+   "properties": {
+    "wdl": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "cp": {
+     "type": "integer",
+     "minimum": -9007199254740991,
+     "maximum": 9007199254740991
+    },
+    "mate": {
+     "type": "integer",
+     "not": {
+      "const": 0
+     },
+     "minimum": -9007199254740991,
+     "maximum": 9007199254740991
+    }
+   },
+   "anyOf": [
+    {
+     "required": [
+      "wdl"
+     ]
+    },
+    {
+     "required": [
+      "cp"
+     ]
+    },
+    {
+     "required": [
+      "mate"
+     ]
+    }
+   ]
+  },
+  "Line": {
+   "type": "object",
+   "properties": {
+    "moves": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Move"
+     },
+     "minItems": 1
+    },
+    "score": {
+     "$ref": "#/$defs/Score"
+    }
+   },
+   "required": [
+    "moves"
+   ]
+  },
+  "Stats": {
+   "type": "object",
+   "properties": {
+    "nodes": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "depth": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "timeMs": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    }
+   }
+  },
+  "Status": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "over": {
+       "const": false
+      }
+     },
+     "required": [
+      "over"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "over": {
+       "const": true
+      },
+      "winner": {
+       "enum": [
+        "white",
+        "black",
+        null
+       ]
+      },
+      "reason": {
+       "enum": [
+        "marshal-captured",
+        "ply-limit",
+        "mate",
+        "stalemate",
+        "repetition",
+        "insufficient-material"
+       ]
+      }
+     },
+     "required": [
+      "over",
+      "winner",
+      "reason"
+     ]
+    }
+   ]
+  },
+  "Option": {
+   "type": "object",
+   "description": "Section 8.",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "description": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string",
+     "description": "boolean, integer, number, string, choice"
+    },
+    "default": {
+     "type": [
+      "boolean",
+      "integer",
+      "number",
+      "string"
+     ]
+    },
+    "min": {
+     "type": [
+      "integer",
+      "number"
+     ]
+    },
+    "max": {
+     "type": [
+      "integer",
+      "number"
+     ]
+    },
+    "choices": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    }
+   },
+   "required": [
+    "name",
+    "type",
+    "default"
+   ],
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "boolean"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "default": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "integer"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "default": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "number"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "default": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "string"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "default": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "choice"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "default": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "choices"
+      ]
+     }
+    }
+   ]
+  },
+  "InitializeRequest": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "method": {
+     "const": "initialize"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "versions": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1
+      },
+      "client": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "version": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "name"
+       ],
+       "additionalProperties": true
+      }
+     },
+     "required": [
+      "versions",
+      "client"
+     ],
+     "additionalProperties": true
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "PingRequest": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "method": {
+     "const": "ping"
+    },
+    "params": {
+     "type": "object",
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "method"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "SetOptionsRequest": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "method": {
+     "const": "setOptions"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "options": {
+       "type": "object",
+       "additionalProperties": {
+        "type": [
+         "boolean",
+         "integer",
+         "number",
+         "string"
+        ]
+       }
+      }
+     },
+     "required": [
+      "options"
+     ],
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "LegalMovesRequest": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "method": {
+     "const": "legalMoves"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "rules": {
+       "$ref": "#/$defs/Rules"
+      },
+      "position": {
+       "$ref": "#/$defs/Position"
+      }
+     },
+     "required": [
+      "rules",
+      "position"
+     ],
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "SearchRequest": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "method": {
+     "const": "search"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "rules": {
+       "$ref": "#/$defs/Rules"
+      },
+      "position": {
+       "$ref": "#/$defs/Position"
+      },
+      "limits": {
+       "$ref": "#/$defs/Limits"
+      },
+      "game": {
+       "type": "string"
+      },
+      "progress": {
+       "type": "boolean",
+       "default": true
+      },
+      "lines": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "maximum": 9007199254740991
+      },
+      "only": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1
+      },
+      "seed": {
+       "type": "integer",
+       "minimum": -9007199254740991,
+       "maximum": 9007199254740991
+      },
+      "ponder": {
+       "type": "boolean",
+       "default": false
+      }
+     },
+     "required": [
+      "rules",
+      "position",
+      "limits"
+     ],
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "StopRequest": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "method": {
+     "const": "stop"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "search": {
+       "$ref": "#/$defs/Id"
+      },
+      "discard": {
+       "type": "boolean",
+       "default": false
+      }
+     },
+     "required": [
+      "search"
+     ],
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "PonderHitRequest": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "method": {
+     "const": "ponderHit"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "search": {
+       "$ref": "#/$defs/Id"
+      },
+      "clock": {
+       "$ref": "#/$defs/Clock"
+      }
+     },
+     "required": [
+      "search"
+     ],
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "QuitNotification": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "method": {
+     "const": "quit"
+    },
+    "params": {
+     "type": "object",
+     "patternProperties": {
+      "^x-": {}
+     },
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "method"
+   ],
+   "patternProperties": {
+    "^x-": {}
+   },
+   "additionalProperties": false
+  },
+  "InitializeResult": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "engine": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "version": {
+       "type": "string"
+      },
+      "author": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ]
+    },
+    "rules": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "format": {
+        "type": "string"
+       },
+       "ruleset": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "format",
+       "ruleset"
+      ]
+     },
+     "minItems": 1
+    },
+    "customRules": {
+     "type": "boolean",
+     "default": false
+    },
+    "limits": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "contains": {
+      "const": "timeMs"
+     },
+     "uniqueItems": true,
+     "description": "timeMs, nodes, depth, clock"
+    },
+    "features": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true,
+     "description": "ponder, lines, only, seed"
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Option"
+     }
+    }
+   },
+   "required": [
+    "version",
+    "engine",
+    "rules",
+    "limits",
+    "features",
+    "options"
+   ]
+  },
+  "PingResult": {
+   "type": "object",
+   "properties": {}
+  },
+  "SetOptionsResult": {
+   "type": "object",
+   "properties": {}
+  },
+  "PonderHitResult": {
+   "type": "object",
+   "properties": {}
+  },
+  "LegalMovesResult": {
+   "type": "object",
+   "properties": {
+    "moves": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Move"
+     },
+     "uniqueItems": true
+    },
+    "turn": {
+     "$ref": "#/$defs/Color"
+    },
+    "status": {
+     "$ref": "#/$defs/Status"
+    }
+   },
+   "required": [
+    "moves",
+    "status"
+   ],
+   "if": {
+    "properties": {
+     "status": {
+      "properties": {
+       "over": {
+        "const": true
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "moves": {
+      "maxItems": 0
+     }
+    },
+    "not": {
+     "required": [
+      "turn"
+     ]
+    }
+   },
+   "else": {
+    "required": [
+     "turn"
+    ]
+   }
+  },
+  "SearchResult": {
+   "type": "object",
+   "properties": {
+    "move": {
+     "$ref": "#/$defs/Move"
+    },
+    "lines": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Line"
+     }
+    },
+    "stats": {
+     "$ref": "#/$defs/Stats"
+    }
+   },
+   "required": [
+    "move"
+   ]
+  },
+  "StopResult": {
+   "type": "object",
+   "properties": {
+    "stopped": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "stopped"
+   ]
+  },
+  "ProgressNotification": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "method": {
+     "const": "progress"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "search": {
+       "$ref": "#/$defs/Id"
+      },
+      "lines": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/Line"
+       }
+      },
+      "stats": {
+       "$ref": "#/$defs/Stats"
+      }
+     },
+     "required": [
+      "search"
+     ]
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "method",
+    "params"
+   ]
+  },
+  "Error": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": -32700
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "parseError"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": -32600
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "invalidRequest"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": -32601
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "unknownMethod"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": -32602
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "invalidParams"
+        },
+        "field": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "field"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": -32603
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "engineFailure"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 1
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "notInitialized"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 2
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "unsupportedVersion"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 3
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "unsupportedRules"
+        },
+        "setting": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 4
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "invalidPosition"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 5
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "illegalMove"
+        },
+        "index": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9007199254740991
+        },
+        "move": {
+         "type": "string"
+        },
+        "in": {
+         "const": "only"
+        }
+       },
+       "required": [
+        "kind",
+        "index",
+        "move"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 6
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "gameOver"
+        },
+        "status": {
+         "$ref": "#/$defs/Status"
+        }
+       },
+       "required": [
+        "kind",
+        "status"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 7
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "busy"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 8
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "cancelled"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 9
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "unsupportedFeature"
+        },
+        "feature": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "feature"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "code": {
+       "const": 10
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "const": "invalidOption"
+        },
+        "option": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "option"
+       ]
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "data"
+     ]
+    }
+   ]
+  },
+  "SuccessResponse": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "result": {
+     "type": "object",
+     "description": "By the method of the request: InitializeResult, PingResult, SetOptionsResult, LegalMovesResult, SearchResult, StopResult or PonderHitResult."
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "result"
+   ],
+   "not": {
+    "required": [
+     "error"
+    ]
+   }
+  },
+  "ErrorResponse": {
+   "type": "object",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "type": [
+      "string",
+      "integer",
+      "null"
+     ],
+     "minimum": -9007199254740991,
+     "maximum": 9007199254740991
+    },
+    "error": {
+     "$ref": "#/$defs/Error"
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "id",
+    "error"
+   ],
+   "not": {
+    "required": [
+     "result"
+    ]
+   }
+  },
+  "ExtensionNotification": {
+   "type": "object",
+   "description": "A private notification, which others ignore (section 3).",
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "method": {
+     "type": "string",
+     "pattern": "^x-"
+    },
+    "params": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "jsonrpc",
+    "method"
+   ],
+   "not": {
+    "required": [
+     "id"
+    ]
+   }
+  },
+  "ClientMessage": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/InitializeRequest"
+    },
+    {
+     "$ref": "#/$defs/PingRequest"
+    },
+    {
+     "$ref": "#/$defs/SetOptionsRequest"
+    },
+    {
+     "$ref": "#/$defs/LegalMovesRequest"
+    },
+    {
+     "$ref": "#/$defs/SearchRequest"
+    },
+    {
+     "$ref": "#/$defs/StopRequest"
+    },
+    {
+     "$ref": "#/$defs/PonderHitRequest"
+    },
+    {
+     "$ref": "#/$defs/QuitNotification"
+    },
+    {
+     "$ref": "#/$defs/ExtensionNotification"
+    }
+   ]
+  },
+  "EngineMessage": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/SuccessResponse"
+    },
+    {
+     "$ref": "#/$defs/ErrorResponse"
+    },
+    {
+     "$ref": "#/$defs/ProgressNotification"
+    },
+    {
+     "$ref": "#/$defs/ExtensionNotification"
+    }
+   ]
+  }
+ }
+}

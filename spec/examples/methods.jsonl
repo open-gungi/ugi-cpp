@@ -1,0 +1,26 @@
+{"from":"client","message":{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"versions":["0.1"],"client":{"name":"Example site"}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"a","result":{"version":"0.1","engine":{"name":"Example","version":"2.3","author":"Somebody","url":"https://example.org"},"rules":[{"format":"advanced","ruleset":"ligungi-0.26"},{"format":"advanced","ruleset":"gungijs-3.6"}],"customRules":true,"limits":["timeMs","nodes","depth","clock"],"features":["ponder","lines","only","seed"],"options":[{"name":"threads","type":"integer","default":1,"min":1,"max":64},{"name":"level","type":"choice","choices":["easy","hard"],"default":"hard","description":"Playing strength"},{"name":"book","type":"boolean","default":true}]}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"b","method":"ping"}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"b","result":{}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"c","method":"setOptions","params":{"options":{"threads":200}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"c","error":{"code":10,"message":"threads is at most 64","data":{"kind":"invalidOption","option":"threads"}}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"d","method":"legalMoves","params":{"rules":{"format":"advanced","ruleset":{"plyLimit":1}},"position":{"start":{"board":"4m4/9/9/9/3(rp)5/4(NT)4/9/9/4M4","hands":{"white":{"P":1,"R":1},"black":{}},"turn":"white"},"moves":["e4d5=^12"]}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"d","result":{"moves":[],"status":{"over":true,"winner":null,"reason":"ply-limit"}}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"e","method":"search","params":{"rules":{"format":"advanced","ruleset":"ligungi-0.26"},"position":{"start":{"board":"4m4/9/9/9/3(rp)5/4(NT)4/9/9/4M4","hands":{"white":{"P":1,"R":1},"black":{}},"turn":"white","drafting":{"white":false,"black":false},"firstPlayer":"white","ply":40},"moves":[]},"limits":{"infinite":true},"lines":2,"only":["e4d5=^12","e1e2"],"seed":7}}}
+{"from":"engine","message":{"jsonrpc":"2.0","method":"progress","params":{"search":"e","lines":[{"moves":["e4d5=^12"],"score":{"wdl":[0.8,0.1,0.1],"cp":310}},{"moves":["e1e2"]}],"stats":{"nodes":5000,"depth":6,"timeMs":40}}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"f","method":"ping","params":{}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"f","result":{}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"g","method":"stop","params":{"search":"e"}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"e","result":{"move":"e4d5=^12","lines":[{"moves":["e4d5=^12","e9e8"],"score":{"mate":9}}]}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"g","result":{"stopped":true}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"h","method":"search","params":{"rules":{"format":"advanced","ruleset":"ligungi-0.26"},"position":{"moves":["M*e1","M*e9"]},"limits":{"clock":{"white":{"remainingMs":60000,"incrementMs":1000},"black":{"remainingMs":58000,"byoyomiMs":5000}}},"ponder":true,"game":"g7","progress":false}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"i","method":"ponderHit","params":{"search":"h","clock":{"white":{"remainingMs":60000,"incrementMs":1000},"black":{"remainingMs":58000,"byoyomiMs":5000}}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"i","result":{}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"h","result":{"move":"P*e3","stats":{"timeMs":900}}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"j","method":"search","params":{"rules":{"format":"advanced","ruleset":"ligungi-0.26"},"position":{"moves":["M*e1","M*e9"]},"limits":{"depth":9},"ponder":true,"game":"g7"}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"k","method":"stop","params":{"search":"j","discard":true}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"j","error":{"code":8,"message":"stopped","data":{"kind":"cancelled"}}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"k","result":{"stopped":true}}}
+{"from":"client","message":{"jsonrpc":"2.0","id":"l","method":"stop","params":{"search":"j"}}}
+{"from":"engine","message":{"jsonrpc":"2.0","id":"l","result":{"stopped":false}}}
+{"from":"client","message":{"jsonrpc":"2.0","method":"quit"}}
