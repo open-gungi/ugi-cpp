@@ -6,7 +6,7 @@ A C++20 library that lets a program use any engine that speaks the Universal Gun
 
 ## Adding it
 
-It needs a compiler with C++20 (tested: GCC 15, Clang 21), CMake 3.24 and, to be built, [nlohmann_json](https://github.com/nlohmann/json) 3.11 or later. Its headers do not need that one.
+It needs a compiler with C++20 (tested: GCC 13 to 15, Clang 18 and 21), CMake 3.24 and, to be built, [nlohmann_json](https://github.com/nlohmann/json) 3.11 or later. Its headers do not need that one.
 
 As a part of your own build:
 

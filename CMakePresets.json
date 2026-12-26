@@ -29,13 +29,13 @@
     }
   ],
   "buildPresets": [
-    { "name": "dev", "configurePreset": "dev" },
-    { "name": "address", "configurePreset": "address" },
-    { "name": "thread", "configurePreset": "thread" }
+    { "name": "dev", "configurePreset": "dev", "configuration": "Debug" },
+    { "name": "address", "configurePreset": "address", "configuration": "Debug" },
+    { "name": "thread", "configurePreset": "thread", "configuration": "Debug" }
   ],
   "testPresets": [
-    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
-    { "name": "address", "configurePreset": "address", "output": { "outputOnFailure": true } },
-    { "name": "thread", "configurePreset": "thread", "output": { "outputOnFailure": true } }
+    { "name": "dev", "configurePreset": "dev", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "address", "configurePreset": "address", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "thread", "configurePreset": "thread", "configuration": "Debug", "output": { "outputOnFailure": true } }
   ]
 }
