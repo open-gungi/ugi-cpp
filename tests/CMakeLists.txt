@@ -1,5 +1,8 @@
 add_executable(ugi-test-engine engine.cpp)
 target_compile_features(ugi-test-engine PRIVATE cxx_std_20)
+if(MSVC)  # It would rather have functions of its own than std::getenv.
+  target_compile_definitions(ugi-test-engine PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
 target_link_libraries(ugi-test-engine PRIVATE
   nlohmann_json::nlohmann_json $<TARGET_NAME_IF_EXISTS:ugi-client-warnings>)
 

@@ -107,7 +107,7 @@ They need [doctest](https://github.com/doctest/doctest). With `-DUGI_CLIENT_FETC
 | `spec-unchanged` | `spec/` is as it came. |
 | `generated-types` | `generated/` is what the generator makes today. Left out if the generator is not installed. |
 
-`nix flake check` runs them with GCC and with Clang and libc++, as a shared library, and with the address, undefined-behaviour and thread sanitizers, and checks the format, clang-tidy, and that the library compiles for Windows.
+`nix flake check` runs them with GCC and with Clang and libc++, on Linux as a shared library too, and with the address, undefined-behaviour and thread sanitizers, and checks the format, clang-tidy, and that the library compiles for Windows.
 
 ### What has been tested where
 

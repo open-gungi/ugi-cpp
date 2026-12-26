@@ -122,13 +122,6 @@
           build = library pkgs pkgs.stdenv;
           tests = tested pkgs pkgs.stdenv "";
           tests-clang-libcxx = tested pkgs pkgs.llvmPackages.libcxxStdenv "";
-          tests-shared = (tested pkgs pkgs.stdenv "").overrideAttrs (old: {
-            cmakeFlags = old.cmakeFlags ++ [
-              (lib.cmakeBool "BUILD_SHARED_LIBS" true)
-              # So that the tests find it where it has been built.
-              (lib.cmakeBool "CMAKE_SKIP_BUILD_RPATH" false)
-            ];
-          });
           tests-address-sanitizer = tested pkgs pkgs.clangStdenv (sanitize "address,undefined");
           tests-thread-sanitizer = tested pkgs pkgs.clangStdenv (sanitize "thread");
 
@@ -154,6 +147,15 @@
             cd spec
             sha256sum --check SHA256SUMS
           '';
+        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          tests-shared = (tested pkgs pkgs.stdenv "").overrideAttrs (old: {
+            cmakeFlags = old.cmakeFlags ++ [
+              (lib.cmakeBool "BUILD_SHARED_LIBS" true)
+              # So that the tests find it where it has been built.
+              (lib.cmakeBool "CMAKE_SKIP_BUILD_RPATH" false)
+            ];
+          });
         }
         # The compiler for Windows is on the binary cache for this system alone.
         // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
