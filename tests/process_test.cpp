@@ -1,4 +1,4 @@
-// Engines that run as real programs: P1 to P14 of spec/client/client.md.
+// Engines that run as real programs: P1 to P15 of spec/client/client.md.
 
 #include <doctest/doctest.h>
 
@@ -250,7 +250,12 @@ TEST_CASE("P13: an engine that takes nothing any more") {
   CHECK_FALSE(is_running(engine));
 }
 
-TEST_CASE("P14: the session goes away") {
+TEST_CASE("P14: an engine that ends at the end of its input alone") {
+  const Limit limit(seconds(10));
+  CHECK(start({"deaf to quit"}).close().wait() == 0);
+}
+
+TEST_CASE("P15: the session goes away") {
   const Limit limit(seconds(10));
   int engine = 0;
   {

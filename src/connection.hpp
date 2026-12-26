@@ -72,6 +72,7 @@ class Connection {
   std::unordered_map<std::int64_t, std::shared_ptr<Request>> open_;
   std::deque<std::string> outgoing_;
   std::optional<End> over_;  // Why nothing can be asked any more.
+  bool introduced_ = false;  // `initialize` has its answer. Before that the engine gets no `quit`.
   bool leaving_ = false;     // The last message is in line, and the engine has to end.
   int busy_ = 0;             // How many threads still read or write.
   bool gone_ = false;        // The engine has ended, and nobody reads or writes any more.

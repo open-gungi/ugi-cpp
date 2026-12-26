@@ -399,6 +399,46 @@ TEST_CASE("an opening that nobody waits for") {
     engine.end_output();
   }
   CHECK(engine.input_closed(milliseconds(0)));
+  CHECK(json::parse(engine.read().value())["method"] == "initialize");
+  CHECK_FALSE(engine.read(milliseconds(0)).has_value());
+}
+
+TEST_CASE("an engine whose end cannot be seen gets the whole two seconds") {
+  Table table;
+  const auto begin = std::chrono::steady_clock::now();
+  CHECK(table.session().close().wait() == std::nullopt);
+  const auto taken = std::chrono::steady_clock::now() - begin;
+  CHECK(taken >= std::chrono::seconds(2));
+  CHECK(taken < std::chrono::seconds(5));
+}
+
+TEST_CASE("the numbers of an option") {
+  // Gives `max` as the program sees it; empty if the engine counts as broken.
+  const auto max_of = [](const std::string& type, const std::string& max) {
+    FakeEngine engine;
+    ugi::Opening opening = ugi::connect(engine.stream());
+    json result = kGoodEngine;
+    result["options"] = {
+        {{"name", "a"}, {"type", type}, {"default", 0}, {"max", json::parse(max)}}};
+    const json id = json::parse(engine.read().value())["id"];
+    engine.write(json{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}}.dump() + "\n");
+    std::optional<ugi::Number> given;
+    try {
+      given = opening.wait().info().options.at(0).max;
+    } catch (const ugi::SessionError& error) {
+      CHECK(error.why() == ugi::Failure::broken);
+    }
+    engine.end_output();
+    return given;
+  };
+  CHECK(max_of("integer", "9007199254740991") == ugi::Number(std::int64_t{9007199254740991}));
+  CHECK(max_of("integer", "9007199254740992") == std::nullopt);
+  CHECK(max_of("integer", "-9007199254740992") == std::nullopt);
+  CHECK(max_of("integer", "18446744073709551615") == std::nullopt);
+  CHECK(max_of("integer", "3.0") == std::nullopt);
+  CHECK(max_of("number", "3.5") == ugi::Number(3.5));
+  CHECK(max_of("number", "1000000000000000000") == ugi::Number(1e18));
+  CHECK(max_of("later", "18446744073709551615") == ugi::Number(18446744073709551615.0));
 }
 
 TEST_CASE("a stream that throws has ended") {

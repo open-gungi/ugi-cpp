@@ -162,7 +162,9 @@ void Connection::end(const End& why) {
 void Connection::leave(const std::scoped_lock<std::mutex>& /*lock*/) {
   if (!leaving_) {
     leaving_ = true;
-    outgoing_.push_back(write_quit() + '\n');
+    if (introduced_) {
+      outgoing_.push_back(write_quit() + '\n');
+    }
     changed_.notify_all();
   }
 }
@@ -288,6 +290,7 @@ void Connection::take(std::string_view line) {
     {
       const std::scoped_lock lock(mutex_);
       open_.erase(response->id);
+      introduced_ = true;  // The first answer is that to `initialize`.
     }
     request->finish(std::move(outcome));
     if (error != nullptr && request->method() == Method::initialize) {

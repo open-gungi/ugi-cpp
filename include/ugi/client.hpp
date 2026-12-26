@@ -214,7 +214,8 @@ class Stream {
   Stream& operator=(const Stream&) = delete;
   virtual ~Stream() = default;
 
-  /// Waits for something to read, puts it into the buffer and returns its length; 0 at the end.
+  /// Waits for something to read, puts it into the buffer and returns its length; 0 at the end. A
+  /// session that closes waits for that end, but no longer than two seconds.
   virtual std::size_t read(std::span<char> buffer) = 0;
 
   /// Writes all of it, waiting if need be. False if the engine takes no more.

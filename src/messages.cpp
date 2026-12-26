@@ -67,14 +67,20 @@ void some_text(const json& value) {
   require(!value.get_ref<const std::string&>().empty(), "is empty");
 }
 
+// An integer from -(2^53 - 1) to 2^53 - 1. An unsigned one must not be read as a signed one before
+// it is known to be small.
+bool is_small_integer(const json& value) {
+  if (value.is_number_unsigned()) {
+    return value.get<std::uint64_t>() <= std::uint64_t{kLargestInteger};
+  }
+  return value.is_number_integer() && value.get<std::int64_t>() >= -kLargestInteger &&
+         value.get<std::int64_t>() <= kLargestInteger;
+}
+
+// Written without a point: `3.0` is none.
 void integer(const json& value) {
   require(value.is_number_integer(), "is no integer");
-  // An unsigned one must not be read as a signed one before it is known to be small.
-  const bool is_small =
-      !value.is_number_unsigned() || value.get<std::uint64_t>() <= std::uint64_t{kLargestInteger};
-  const auto number = value.get<std::int64_t>();
-  require(is_small && number >= -kLargestInteger && number <= kLargestInteger,
-          "is beyond 2^53 - 1");
+  require(is_small_integer(value), "is beyond 2^53 - 1");
 }
 
 void count(const json& value) {
@@ -88,19 +94,7 @@ void positive(const json& value) {
 }
 
 void number(const json& value) {
-  if (value.is_number_float()) {
-    require(std::isfinite(value.get<double>()), "is no number");
-  } else {
-    integer(value);
-  }
-}
-
-void option_value(const json& value) {
-  if (value.is_number()) {
-    number(value);
-  } else {
-    require(value.is_boolean() || value.is_string(), "is no boolean, number or text");
-  }
+  require(value.is_number() && std::isfinite(value.get<double>()), "is no number");
 }
 
 void chance(const json& value) {
@@ -226,6 +220,14 @@ void limits(const json& value) {
   require(!value.contains("infinite") || value.size() == 1, "has more than infinite");
 }
 
+void option_value(const json& value) {
+  if (value.is_number_integer()) {
+    integer(value);
+  } else if (value.is_number()) {
+    number(value);
+  }
+}
+
 void option_values(const json& value) {
   for (const auto& [name, option] : value.items()) {
     check_at(name, option, option_value);
@@ -343,7 +345,10 @@ void option(const json& value) {
   object(value);
   needed(value, "name", some_text);
   needed(value, "type", text);
-  needed(value, "default", option_value);
+  needed(value, "default", [](const json& any) {
+    require(any.is_boolean() || any.is_number() || any.is_string(),
+            "is no boolean, number or text");
+  });
   possible(value, "description", text);
   possible(value, "min", number);
   possible(value, "max", number);
@@ -359,6 +364,10 @@ void option(const json& value) {
     if (type == name) {
       needed(value, "default", check);
     }
+  }
+  if (type == "integer") {
+    possible(value, "min", integer);
+    possible(value, "max", integer);
   }
   if (type == "choice") {
     needed(value, "choices", some<text>);
@@ -427,8 +436,8 @@ const ErrorRow& error_row(const json& kind) {
   throw Unfit("data.kind", "is none that the protocol knows");
 }
 
-// What the protocol says nothing about must not reach the types, which would misread it: the end of
-// a game that goes on, and fields that belong to errors of another kind.
+// What the types would misread must not reach them as it is: the end of a game that goes on, fields
+// that belong to errors of another kind, and numbers that are too large for an integer.
 //
 // Values are moved, never copied: how deep one is that nobody has asked for is up to the engine,
 // and a copy takes the stack for it. To read, move, compare and destroy it does not.
@@ -436,6 +445,16 @@ const ErrorRow& error_row(const json& kind) {
 void tidy_status(json& value) {
   if (value["over"] == false) {
     value = {{"over", false}};
+  }
+}
+
+// Only an option of the type `integer` has to keep to small integers.
+void tidy_option(json& value) {
+  for (const char* name : {"default", "min", "max"}) {
+    const auto field = value.find(name);
+    if (field != value.end() && field->is_number_integer() && !is_small_integer(*field)) {
+      *field = field->get<double>();
+    }
   }
 }
 
@@ -545,6 +564,7 @@ Result read_result(Method method, json value) {
   switch (method) {
     case Method::initialize:
       initialize_result(value);
+      std::ranges::for_each(value["options"], tidy_option);
       return value.get<InitializeResult>();
     case Method::legal_moves:
       legal_moves_result(value);

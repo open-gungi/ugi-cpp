@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <types_json.hpp>
@@ -196,7 +197,19 @@ class Play {
     });
   }
 
+  // Params that do not fit are reported at once, by an exception of the call itself.
   void call(const std::string& method, const std::string& name, const json& args,
+            std::optional<milliseconds> limit) {
+    try {
+      send(method, name, args, limit);
+    } catch (const std::invalid_argument&) {
+      std::promise<json> refused;
+      refused.set_value({{"fails", "invalid"}});
+      outcomes_[name] = refused.get_future();
+    }
+  }
+
+  void send(const std::string& method, const std::string& name, const json& args,
             std::optional<milliseconds> limit) {
     if (method == "open") {
       auto opening = std::make_shared<ugi::Opening>(ugi::connect(engine_.stream()));
