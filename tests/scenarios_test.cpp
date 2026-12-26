@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -52,6 +53,12 @@ json as_other_type(const json& id) {
   const std::string text = id;
   const bool is_number = !text.empty() && text.find_first_not_of("0123456789") == std::string::npos;
   return is_number ? json(std::stoll(text)) : json(text + " ");
+}
+
+// `"$number -0"` stands for a number that is written so.
+std::string with_numbers(const std::string& text) {
+  static const std::regex number("\"\\$number ([^\"]*)\"");
+  return std::regex_replace(text, number, "$1");
 }
 
 bool matches(const json& expected, const json& actual) {
@@ -128,7 +135,8 @@ class Play {
       read(step["read"], step.value("as", ""));
     } else if (step.contains("write")) {
       const std::string end = step.value("end", "\n");
-      write_in_pieces(with_ids(step["write"]).dump() + end, step.value("pieces", std::size_t{0}));
+      write_in_pieces(with_numbers(with_ids(step["write"]).dump()) + end,
+                      step.value("pieces", std::size_t{0}));
     } else if (step.contains("writeAll")) {
       std::string lines;
       for (const json& message : step["writeAll"]) {
@@ -263,6 +271,9 @@ class Play {
   }
 
   json with_ids(json value) const {
+    if (value.is_object() && value.contains("$number")) {
+      return "$number " + value["$number"].get<std::string>();
+    }
     if (value.is_structured()) {
       for (json& inner : value) {
         inner = with_ids(std::move(inner));
