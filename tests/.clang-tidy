@@ -1,0 +1,8 @@
+# A test may fail by an exception and waste a little, and the test engine may end where it stands.
+InheritParentConfig: true
+Checks: >
+  -bugprone-exception-escape,
+  -bugprone-unchecked-optional-access,
+  -concurrency-mt-unsafe,
+  -performance-inefficient-string-concatenation,
+  -performance-inefficient-vector-operation
