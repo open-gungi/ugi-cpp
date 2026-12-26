@@ -385,7 +385,8 @@ void initialize_result(const json& value) {
   needed(value, "options", list_of<option>);
   const json& names = value["limits"];
   require(std::ranges::find(names, "timeMs") != names.end(), "has no limit timeMs");
-  require(value["version"] == kVersion, "has a version that was not offered");
+  require(value["version"].get_ref<const std::string&>() == kVersion,
+          "has a version that was not offered");
 }
 
 // Errors: each kind has its code and its fields.
