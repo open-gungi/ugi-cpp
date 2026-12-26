@@ -3,6 +3,8 @@
 #include <ugi/notation.hpp>
 #include <utility>
 
+#include "board_text.hpp"
+
 namespace ugi {
 namespace {
 
@@ -17,6 +19,7 @@ class Scanner {
   explicit Scanner(std::string_view text) : rest_(text) {}
 
   bool at_end() const { return rest_.empty(); }
+  bool sees(char character) const { return rest_.starts_with(character); }
 
   bool take(std::string_view text) {
     if (!rest_.starts_with(text)) {
@@ -125,28 +128,57 @@ std::string scan_tower(Scanner& text) {
   return closed && (tower.size() == 2 || tower.size() == 3) ? tower : std::string();
 }
 
-// The nine squares of a rank.
-bool scan_rank(Scanner& text, char rank, Board& board) {
-  std::size_t file = 0;
+// Tells how many squares there are, and puts the occupied ones on the board. Empty if the text is
+// no rank.
+std::optional<std::size_t> scan_rank(Scanner& text, char rank, Board& board) {
+  std::size_t squares = 0;
   bool after_digit = false;
-  while (file < kFiles.size()) {
+  while (!text.at_end() && !text.sees('/')) {
     if (const char digit = after_digit ? '\0' : text.take_one_of(kDigits)) {
-      file += static_cast<std::size_t>(digit - '0');
+      squares += static_cast<std::size_t>(digit - '0');
       after_digit = true;
       continue;
     }
     std::string tower = scan_tower(text);
     if (tower.empty()) {
-      return false;
+      return std::nullopt;
     }
-    board.emplace(std::string{kFiles[file], rank}, std::move(tower));
-    ++file;
+    if (squares < kFiles.size()) {
+      board.emplace(std::string{kFiles[squares], rank}, std::move(tower));
+    }
+    ++squares;
     after_digit = false;
   }
-  return file == kFiles.size();
+  return squares > 0 ? std::optional(squares) : std::nullopt;
+}
+
+struct BoardText {
+  Board board;
+  bool complete = true;  // Every rank has nine squares.
+};
+
+// Empty if the text is not written as a board is.
+std::optional<BoardText> scan_board(std::string_view text) {
+  Scanner scanner(text);
+  BoardText scanned;
+  for (char rank = '9'; rank >= '1'; --rank) {
+    if (rank < '9' && !scanner.take("/")) {
+      return std::nullopt;
+    }
+    const auto squares = scan_rank(scanner, rank, scanned.board);
+    if (!squares) {
+      return std::nullopt;
+    }
+    scanned.complete = scanned.complete && *squares == kFiles.size();
+  }
+  return scanner.at_end() ? std::optional(std::move(scanned)) : std::nullopt;
 }
 
 }  // namespace
+
+bool detail::is_board_text(std::string_view text) {
+  return scan_board(text).has_value();
+}
 
 std::optional<Move> parse_move(std::string_view text) {
   Scanner scanner(text);
@@ -170,14 +202,8 @@ std::string format_move(const Move& move) {
 }
 
 std::optional<Board> parse_board(std::string_view text) {
-  Scanner scanner(text);
-  Board board;
-  for (char rank = '9'; rank >= '1'; --rank) {
-    if ((rank < '9' && !scanner.take("/")) || !scan_rank(scanner, rank, board)) {
-      return std::nullopt;
-    }
-  }
-  return scanner.at_end() ? std::optional(board) : std::nullopt;
+  auto scanned = scan_board(text);
+  return scanned && scanned->complete ? std::optional(std::move(scanned->board)) : std::nullopt;
 }
 
 std::string format_board(const Board& board) {

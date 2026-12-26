@@ -34,12 +34,21 @@ generate --just-types --out "$work/types.hpp"
   header
   printf '#include <%s>\n' cstdint map optional string variant vector
   echo
+  echo "// Visible outside of a shared library."
+  echo "#if defined(__GNUC__) && !defined(_WIN32)"
+  echo "#pragma GCC visibility push(default)"
+  echo "#endif"
+  echo
   echo "namespace ugi {"
   sed -e '/^#/d' -e '/^namespace ugi {/,$d' \
     -e 's/^\(    [^ *].*\);$/\1{};/' \
     -e 's/int64_t/std::int64_t/g' \
     -e 's/option_default/default_value/g' "$work/types.hpp"
   echo "}  // namespace ugi"
+  echo
+  echo "#if defined(__GNUC__) && !defined(_WIN32)"
+  echo "#pragma GCC visibility pop"
+  echo "#endif"
 } >"$out/public/ugi/types.hpp"
 
 # To and from JSON: for the library alone, which checks a value before it reads it.

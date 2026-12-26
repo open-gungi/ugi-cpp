@@ -10,6 +10,11 @@
 #include <variant>
 #include <vector>
 
+// Visible outside of a shared library.
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility push(default)
+#endif
+
 namespace ugi {
 
 enum class ErrorKind : int {
@@ -293,3 +298,7 @@ struct Progress {
 };
 
 }  // namespace ugi
+
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility pop
+#endif

@@ -9,8 +9,9 @@
 #include <array>
 #include <cerrno>
 #include <csignal>
+#include <filesystem>
+#include <mutex>
 #include <system_error>
-#include <thread>
 #include <utility>
 
 #include "process.hpp"
@@ -24,8 +25,6 @@ extern char** environ;
 
 namespace ugi::detail {
 namespace {
-
-using std::chrono::steady_clock;
 
 [[noreturn]] void fail(int error, const std::string& what) {
   throw std::system_error(error, std::generic_category(), "ugi: " + what);
@@ -124,6 +123,9 @@ class SpawnPlan {
   void give(const File& file, int as) {
     check(::posix_spawn_file_actions_adddup2(&actions_, file.get(), as));
   }
+  void change_directory(const std::string& directory) {
+    check(::posix_spawn_file_actions_addchdir_np(&actions_, directory.c_str()));
+  }
   const posix_spawn_file_actions_t* actions() const { return &actions_; }
   const posix_spawnattr_t* attributes() const { return &attributes_; }
 
@@ -138,29 +140,61 @@ class SpawnPlan {
   posix_spawnattr_t attributes_{};
 };
 
+// The ends of the texts are where C expects them.
+std::vector<char*> pointers_to(std::vector<std::string>& texts) {
+  std::vector<char*> pointers;
+  pointers.reserve(texts.size() + 1);
+  for (std::string& text : texts) {
+    pointers.push_back(text.data());
+  }
+  pointers.push_back(nullptr);
+  return pointers;
+}
+
+std::vector<std::string> environment_with(const Environment& changes) {
+  std::vector<std::string> all;
+  for (char* const* entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
+    const std::string text = *entry;
+    if (!changes.contains(text.substr(0, text.find('=')))) {
+      all.push_back(text);
+    }
+  }
+  for (const auto& [name, value] : changes) {
+    if (value) {
+      all.push_back(name + "=" + *value);
+    }
+  }
+  return all;
+}
+
 pid_t spawn(const std::string& command, const std::vector<std::string>& args,
-            const SpawnPlan& plan) {
+            const StartOptions& options, SpawnPlan& plan) {
+  std::string program = command;
+  if (!options.directory.empty()) {
+    plan.change_directory(options.directory);
+    // A path is that of this program, not one inside the new folder.
+    if (program.find('/') != std::string::npos) {
+      program = std::filesystem::absolute(program).string();
+    }
+  }
   std::vector<std::string> words{command};
   words.insert(words.end(), args.begin(), args.end());
-  std::vector<char*> argv;
-  argv.reserve(words.size() + 1);
-  for (std::string& word : words) {
-    argv.push_back(word.data());
-  }
-  argv.push_back(nullptr);
+  std::vector<std::string> environment = environment_with(options.environment);
 
   pid_t pid = -1;
-  const int error = ::posix_spawnp(&pid, command.c_str(), plan.actions(), plan.attributes(),
-                                   argv.data(), environ);
+  const int error = ::posix_spawnp(&pid, program.c_str(), plan.actions(), plan.attributes(),
+                                   pointers_to(words).data(), pointers_to(environment).data());
   if (error != 0) {
-    fail(error, "cannot start " + command);
+    fail(error,
+         "cannot start " + command + (options.directory.empty() ? "" : " in " + options.directory));
   }
   return pid;
 }
 
 class PosixProcess final : public Process {
  public:
-  PosixProcess(const std::string& command, const std::vector<std::string>& args) {
+  PosixProcess(const std::string& command, const std::vector<std::string>& args,
+               const StartOptions& options) {
     Pipe input = make_pipe();
     Pipe output = make_pipe();
     Pipe errors = make_pipe();
@@ -172,7 +206,7 @@ class PosixProcess final : public Process {
     plan.give(input.out, STDIN_FILENO);
     plan.give(output.in, STDOUT_FILENO);
     plan.give(errors.in, STDERR_FILENO);
-    pid_ = spawn(command, args, plan);
+    pid_ = spawn(command, args, options, plan);
 
     stdin_ = std::move(input.in);
     stdout_ = std::move(output.out);
@@ -181,7 +215,12 @@ class PosixProcess final : public Process {
 
   PosixProcess(const PosixProcess&) = delete;
   PosixProcess& operator=(const PosixProcess&) = delete;
-  ~PosixProcess() override { end(steady_clock::now()); }
+  ~PosixProcess() override {
+    if (pid_ > 0) {
+      PosixProcess::kill();
+      PosixProcess::wait_for_end();
+    }
+  }
 
   std::size_t read(std::span<char> buffer) override { return read_from(stdout_, buffer); }
   std::size_t read_stderr(std::span<char> buffer) override { return read_from(stderr_, buffer); }
@@ -203,7 +242,35 @@ class PosixProcess final : public Process {
 
   void close_input() override { stdin_.close(); }
   void cancel() override { cancelled_.in.close(); }
-  ExitCode reap(steady_clock::time_point deadline) override { return end(deadline); }
+
+  void wait_for_end() override {
+    // This leaves the process where it is: its id cannot become that of another one before the lock
+    // is held, without which kill() does not use it.
+    siginfo_t info{};
+    while (::waitid(P_PID, static_cast<id_t>(pid_), &info, WEXITED | WNOWAIT) != 0 &&
+           errno == EINTR) {
+    }
+    const std::scoped_lock lock(mutex_);
+    int status = 0;
+    pid_t collected = -1;
+    do {
+      collected = ::waitpid(pid_, &status, 0);
+    } while (collected < 0 && errno == EINTR);
+    if (collected == pid_) {  // If not, somebody else in this program has collected it.
+      exit_code_ = code_of(status);
+    }
+    pid_ = -1;
+  }
+
+  void kill() override {
+    const std::scoped_lock lock(mutex_);
+    if (pid_ > 0) {
+      killed_ = true;
+      ::kill(pid_, SIGKILL);
+    }
+  }
+
+  ExitCode exit_code() const override { return exit_code_; }
 
  private:
   static bool try_again() { return errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK; }
@@ -233,32 +300,20 @@ class PosixProcess final : public Process {
     return files[1].revents == 0;
   }
 
-  ExitCode end(steady_clock::time_point deadline) {
-    constexpr std::chrono::milliseconds kPause{5};
-    const pid_t pid = std::exchange(pid_, -1);
-    if (pid < 0) {
-      return std::nullopt;
+  // An end that is our own doing says nothing about the engine.
+  ExitCode code_of(int status) const {
+    if (!WIFSIGNALED(status)) {
+      return WEXITSTATUS(status);
     }
-    int status = 0;
-    pid_t ended = ::waitpid(pid, &status, WNOHANG);
-    while (ended == 0 && steady_clock::now() < deadline) {
-      std::this_thread::sleep_for(kPause);
-      ended = ::waitpid(pid, &status, WNOHANG);
-    }
-    if (ended == 0) {
-      ::kill(pid, SIGKILL);
-      do {
-        ended = ::waitpid(pid, &status, 0);
-      } while (ended < 0 && errno == EINTR);
-      return std::nullopt;  // How it ends now is our doing, and says nothing about the engine.
-    }
-    if (ended != pid) {
-      return std::nullopt;  // Somebody else in this program has collected it.
-    }
-    return WIFSIGNALED(status) ? 128 + WTERMSIG(status) : WEXITSTATUS(status);
+    const int signal = WTERMSIG(status);
+    return killed_ && signal == SIGKILL ? ExitCode() : 128 + signal;
   }
 
+  std::mutex mutex_;  // For what follows, while the program runs.
   pid_t pid_ = -1;
+  bool killed_ = false;
+  ExitCode exit_code_;
+
   File stdin_;
   File stdout_;
   File stderr_;
@@ -268,8 +323,9 @@ class PosixProcess final : public Process {
 }  // namespace
 
 std::unique_ptr<Process> start_process(const std::string& command,
-                                       const std::vector<std::string>& args) {
-  return std::make_unique<PosixProcess>(command, args);
+                                       const std::vector<std::string>& args,
+                                       const StartOptions& options) {
+  return std::make_unique<PosixProcess>(command, args, options);
 }
 
 struct SignalsBlocked::State {

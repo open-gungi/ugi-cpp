@@ -3,6 +3,10 @@ target_compile_features(ugi-test-engine PRIVATE cxx_std_20)
 target_link_libraries(ugi-test-engine PRIVATE
   nlohmann_json::nlohmann_json $<TARGET_NAME_IF_EXISTS:ugi-client-warnings>)
 
+add_executable(ugi-test-leaver leaver.cpp)
+target_link_libraries(ugi-test-leaver PRIVATE
+  ugi::client $<TARGET_NAME_IF_EXISTS:ugi-client-warnings>)
+
 add_executable(ugi-tests
   fake_engine.cpp
   main.cpp
@@ -14,7 +18,9 @@ add_executable(ugi-tests
 target_include_directories(ugi-tests PRIVATE ../generated/private)
 target_compile_definitions(ugi-tests PRIVATE
   UGI_SPEC_DIR="${PROJECT_SOURCE_DIR}/spec"
-  UGI_TEST_ENGINE="$<TARGET_FILE:ugi-test-engine>")
+  UGI_TEST_ENGINE="$<TARGET_FILE:ugi-test-engine>"
+  UGI_TEST_LEAVER="$<TARGET_FILE:ugi-test-leaver>")
+add_dependencies(ugi-tests ugi-test-engine ugi-test-leaver)
 target_link_libraries(ugi-tests PRIVATE
   ugi::client doctest::doctest nlohmann_json::nlohmann_json
   $<TARGET_NAME_IF_EXISTS:ugi-client-warnings>)

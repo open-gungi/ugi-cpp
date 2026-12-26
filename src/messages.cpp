@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "board_text.hpp"
+
 namespace ugi::detail {
 namespace {
 
@@ -125,7 +127,7 @@ void move(const json& value) {
 
 void board(const json& value) {
   text(value);
-  require(parse_board(value.get_ref<const std::string&>()).has_value(), "is no board");
+  require(is_board_text(value.get_ref<const std::string&>()), "is no board");
 }
 
 // Lists
@@ -537,6 +539,9 @@ std::string write_quit() {
 }
 
 Message read_message(std::string_view line) {
+  // The parser reads over the one, and takes the other for the end of the text.
+  require(!line.starts_with("\xEF\xBB\xBF"), "begins with a byte order mark");
+  require(line.find('\0') == std::string_view::npos, "is no JSON, with a NUL in it");
   json message = json::parse(line, nullptr, /*allow_exceptions=*/false);
   require(!message.is_discarded(), "is no JSON");
   object(message);

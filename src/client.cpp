@@ -112,7 +112,8 @@ Call<void> Search::ponder_hit(std::optional<Clock> clock) const {
                                       PonderHitParams{.search = request_->id(), .clock = clock}));
 }
 
-Session::Session(std::shared_ptr<Connection> connection) : connection_(std::move(connection)) {}
+Session::Session(std::shared_ptr<Connection> connection, InitializeResult info)
+    : connection_(std::move(connection)), info_(std::move(info)) {}
 
 Session& Session::operator=(Session&& other) noexcept {
   if (this != &other) {
@@ -129,7 +130,8 @@ Session::~Session() {
 
 void Session::end() noexcept {
   if (connection_) {
-    connection_->close_and_wait();
+    connection_->close();
+    connection_->join();
   }
 }
 
@@ -156,44 +158,69 @@ Call<ExitCode> Session::close() const {
   return Call<ExitCode>(connection_->close());
 }
 
-Opening::Opening(std::shared_ptr<Connection> connection) : session_(std::move(connection)) {}
+Opening::Opening(std::shared_ptr<Connection> connection) : connection_(std::move(connection)) {}
+
+Opening& Opening::operator=(Opening&& other) noexcept {
+  if (this != &other) {
+    end();
+    connection_ = std::move(other.connection_);
+  }
+  return *this;
+}
+
+Opening::~Opening() {
+  end();
+}
+
+void Opening::end() noexcept {
+  if (connection_) {
+    Connection::let_go(std::move(connection_));
+  }
+}
 
 Session Opening::wait() {
-  if (!session_.connection_) {
+  if (!connection_) {
     throw std::logic_error("ugi: this session has been taken already");
   }
-  session_.info_ = std::get<InitializeResult>(session_.connection_->opening()->result());
-  return std::move(session_);
+  auto info = std::get<InitializeResult>(connection_->opening()->result());
+  return {std::move(connection_), std::move(info)};
 }
 
 Session Opening::wait_for(std::chrono::milliseconds limit) {
-  if (session_.connection_ && !session_.connection_->opening()->wait(limit)) {
-    session_.connection_->give_up(*session_.connection_->opening(), timed_out());
-    session_.connection_->close();
+  if (connection_ && !connection_->opening()->wait(limit)) {
+    connection_->give_up(*connection_->opening(), timed_out());
+    connection_->close();
   }
   return wait();
 }
 
 bool Opening::done() const {
-  return !session_.connection_ || session_.connection_->opening()->done();
+  return !connection_ || connection_->opening()->done();
 }
 
 Opening start(const std::string& command, const std::vector<std::string>& args,
-              StartOptions options) {
-  const auto cut_short = [](const std::string& text) {
-    return text.find('\0') != std::string::npos;
+              const StartOptions& options) {
+  const auto require = [](bool condition, const char* problem) {
+    if (!condition) {
+      throw std::invalid_argument(std::string("ugi: ") + problem);
+    }
   };
-  if (cut_short(command) || std::ranges::any_of(args, cut_short)) {
-    throw std::invalid_argument("ugi: a program cannot be given a text with a zero byte in it");
+  const auto whole = [](const std::string& text) { return text.find('\0') == std::string::npos; };
+  require(whole(command) && std::ranges::all_of(args, whole) && whole(options.directory),
+          "a program cannot be given a text with a zero byte in it");
+  for (const auto& [name, value] : options.environment) {
+    require(!name.empty() && name.find('=') == std::string::npos && whole(name) &&
+                whole(value.value_or("")),
+            "a variable of the environment has a name without `=`, and no zero byte");
   }
-  auto process = detail::start_process(command, args);
+  auto process = detail::start_process(command, args, options);
   auto* const started = process.get();
-  return Opening(std::make_shared<Connection>(std::move(process), started,
-                                              std::move(options.on_stderr), options.client));
+  return Opening(std::make_shared<Connection>(std::move(process), started, options));
 }
 
 Opening connect(std::unique_ptr<Stream> stream, const ClientInfo& client) {
-  return Opening(std::make_shared<Connection>(std::move(stream), nullptr, nullptr, client));
+  return Opening(
+      std::make_shared<Connection>(std::move(stream), nullptr, StartOptions{.client = client}));
 }
 
 }  // namespace ugi

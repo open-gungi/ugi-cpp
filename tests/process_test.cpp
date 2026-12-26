@@ -1,10 +1,14 @@
-// Engines that run as real programs: P1 to P17 of spec/client/client.md.
+// Engines that run as real programs: P1 to P20 of spec/client/client.md.
 
 #include <doctest/doctest.h>
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -33,8 +37,8 @@ const ugi::SearchParams kSearch{.rules = kRules, .position = {}, .limits = {.tim
 const ugi::SearchParams kEndlessSearch{
     .rules = kRules, .position = {}, .limits = {.infinite = true}};
 
-ugi::Session start(const std::vector<std::string>& args, ugi::StartOptions options = {}) {
-  return ugi::start(kEngine, args, std::move(options)).wait();
+ugi::Session start(const std::vector<std::string>& args, const ugi::StartOptions& options = {}) {
+  return ugi::start(kEngine, args, options).wait();
 }
 
 // The test engine gives its process id as its version.
@@ -312,3 +316,169 @@ TEST_CASE("P17: an engine that never reads again") {
     CHECK(failure_of(search).why() == ugi::Failure::closed);
   }
 }
+
+TEST_CASE("P18: an engine that crashes while a child of it holds its pipes") {
+  const Limit limit(seconds(10));
+  const ugi::Session session = start({"leaving a child"});
+  const int engine = process_id(session);
+  std::optional<ugi::SessionError> failure;
+  const auto search = session.search(kSearch);
+  CHECK(time_of([&] { failure = failure_of(search); }) < seconds(2));
+  CHECK(failure->why() == ugi::Failure::ended);
+  CHECK(failure->exit_code() == 3);
+  CHECK(search.next_progress()->stats->nodes == 1);
+  CHECK_FALSE(is_running(engine));
+}
+
+#ifndef _WIN32
+TEST_CASE("P19: an engine that a signal ends") {
+  const Limit limit(seconds(10));
+  const ugi::Session session = start({"killing itself"});
+  const ugi::SessionError failure = failure_of(session.search(kSearch));
+  CHECK(failure.why() == ugi::Failure::ended);
+  CHECK(failure.exit_code() == 128 + SIGKILL);
+  CHECK(session.close().wait() == 128 + SIGKILL);
+}
+#endif
+
+TEST_CASE("P20: a search that the program lets go of") {
+  const Limit limit(seconds(10));
+  const ugi::Session session = start({"good"});
+  {
+    const ugi::Search search = session.search(kEndlessSearch);
+    CHECK(search.next_progress().has_value());
+  }
+  CHECK(session.search(kSearch).wait().move == "P*e3");
+
+  try {
+    const ugi::Search search = session.search(kEndlessSearch);
+    CHECK(search.next_progress().has_value());
+    throw std::runtime_error("an error of the program");
+  } catch (const std::runtime_error&) {
+    CHECK(session.search(kSearch).wait().move == "P*e3");
+  }
+
+  // That is what the engine says if the first search has not been stopped.
+  const ugi::Search search = session.search(kEndlessSearch);
+  CHECK_THROWS_AS(session.search(kSearch).wait(), ugi::EngineError);
+}
+
+TEST_CASE("an engine that closes its output and stays") {
+  const Limit limit(seconds(10));
+  const ugi::Session session = start({"closing its output"});
+  const int engine = process_id(session);
+  const ugi::SessionError failure = failure_of(session.ping());
+  CHECK(failure.why() == ugi::Failure::ended);
+  CHECK(failure.exit_code() == std::nullopt);
+  CHECK(session.close().wait() == std::nullopt);
+  CHECK_FALSE(is_running(engine));
+}
+
+TEST_CASE("a handshake whose time limit passes fails at once, and the engine is ended later") {
+  const Limit limit(seconds(10));
+  std::string written;
+  const auto time = time_of([&] {
+    try {
+      ugi::start(kEngine, {"never answering"},
+                 {.on_stderr = [&](std::string_view text) { written += text; }})
+          .wait_for(milliseconds(300));
+      FAIL("the engine has answered");
+    } catch (const ugi::SessionError& error) {
+      CHECK(error.why() == ugi::Failure::timeout);
+    }
+  });
+  CHECK(time < milliseconds(1800));
+
+  // The function above has seen the last piece: what it writes to is this test's again.
+  const std::string so_far = written;
+  const int engine = std::stoi(so_far);
+  std::this_thread::sleep_for(milliseconds(200));
+  CHECK(written == so_far);
+  while (is_running(engine)) {
+    std::this_thread::sleep_for(milliseconds(10));
+  }
+}
+
+#ifndef _WIN32
+TEST_CASE("an engine does not outlive a program that ends right after it has given up") {
+  const Limit limit(seconds(10));
+  std::FILE* const leaver = ::popen("'" UGI_TEST_LEAVER "' '" UGI_TEST_ENGINE "'", "r");
+  REQUIRE(leaver != nullptr);
+  int engine = 0;
+  CHECK(std::fscanf(leaver, "%d", &engine) == 1);
+  while (std::fgetc(leaver) != EOF) {
+  }
+  CHECK(::pclose(leaver) == 0);
+  CHECK_FALSE(is_running(engine));
+}
+#endif
+
+TEST_CASE("a function for the standard error that throws") {
+  const Limit limit(seconds(10));
+  std::size_t bytes = 0;
+  const auto sink = [&](std::string_view text) {
+    bytes += text.size();
+    throw std::runtime_error("the program's own");
+  };
+  const ugi::Session session = start({"talkative"}, {.on_stderr = sink});
+  session.ping().wait();
+  CHECK(session.close().wait() == 0);
+  CHECK(bytes >= std::size_t{10} * 1024 * 1024);
+}
+
+TEST_CASE("the folder and the environment of the engine") {
+  const Limit limit(seconds(10));
+  const auto folder_of = [](const ugi::Session& session) { return *session.info().engine.author; };
+  const auto variable_of = [](const ugi::Session& session) { return *session.info().engine.url; };
+  const std::string here = std::filesystem::current_path().string();
+  const std::string there = std::filesystem::temp_directory_path().string();
+#ifdef _WIN32
+  ::_putenv_s("UGI_TEST_VARIABLE", "of the program");
+#else
+  ::setenv("UGI_TEST_VARIABLE", "of the program", /*overwrite=*/1);
+#endif
+
+  const ugi::Session as_it_is = start({"good"});
+  CHECK(folder_of(as_it_is) == here);
+  CHECK(variable_of(as_it_is) == "of the program");
+
+  const ugi::Session changed = start(
+      {"good"}, {.directory = there, .environment = {{"UGI_TEST_VARIABLE", "of the engine"}}});
+  CHECK(std::filesystem::canonical(folder_of(changed)) == std::filesystem::canonical(there));
+  CHECK(variable_of(changed) == "of the engine");
+
+  const ugi::Session taken_away =
+      start({"good"}, {.environment = {{"UGI_TEST_VARIABLE", std::nullopt}}});
+  CHECK(variable_of(taken_away) == "none");
+
+  // The path of the engine is still seen from here.
+  const std::string relative =
+      (std::filesystem::path(".") / std::filesystem::relative(kEngine)).string();
+  CHECK(relative != kEngine);
+  const ugi::Session from_here = ugi::start(relative, {"good"}, {.directory = there}).wait();
+  CHECK(std::filesystem::canonical(folder_of(from_here)) == std::filesystem::canonical(there));
+
+  try {
+    ugi::start(kEngine, {}, {.directory = "no-such-folder"}).wait();
+    FAIL("it has started");
+  } catch (const std::system_error& error) {
+    CHECK(std::string(error.what()).find("no-such-folder") != std::string::npos);
+  }
+  for (const std::string& name : {std::string(), std::string("a=b"), std::string("a\0b", 3)}) {
+    CHECK_THROWS_AS(ugi::start(kEngine, {}, {.environment = {{name, "1"}}}).wait(),
+                    std::invalid_argument);
+  }
+}
+
+#ifdef _WIN32
+TEST_CASE("batch files, also by names that Windows takes for the same") {
+  for (const char* name : {"x.bat", "x.CMD", "x.bat.", "x.bat ", "x.cmd. ."}) {
+    try {
+      ugi::start(name).wait();
+      FAIL("it has started");
+    } catch (const std::system_error& error) {
+      CHECK(std::string(error.what()).find("shell") != std::string::npos);
+    }
+  }
+}
+#endif

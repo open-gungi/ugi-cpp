@@ -9,6 +9,7 @@
 #include <string>
 #include <thread>
 #include <types_json.hpp>
+#include <ugi/notation.hpp>
 #include <utility>
 #include <vector>
 
@@ -152,6 +153,64 @@ TEST_CASE("progress that nobody takes") {
   tell(1, 5000);
   check_waiting(4937, 5000);
   CHECK_FALSE(search.done());
+}
+
+TEST_CASE("progress that nobody takes is limited in bytes, too") {
+  Table table;
+  const ugi::Search search = table.session().search(kSearch);
+  const json id = table.read()["id"];
+  const auto tell = [&](std::int64_t last, std::size_t bytes) {
+    for (std::int64_t nodes = 1; nodes <= last; ++nodes) {
+      json message{{"jsonrpc", "2.0"},
+                   {"method", "progress"},
+                   {"params", {{"search", id}, {"stats", {{"nodes", nodes}}}, {"x-pad", ""}}}};
+      message["params"]["x-pad"] = std::string(bytes - message.dump().size(), 'a');
+      table.write(message);
+    }
+    table.check_ping();
+  };
+  const auto check_waiting = [&](std::int64_t first, std::int64_t last) {
+    for (std::int64_t nodes = first; nodes <= last; ++nodes) {
+      const auto progress = search.next_progress(milliseconds(0));
+      REQUIRE(progress.has_value());
+      CHECK(progress->stats->nodes == nodes);
+    }
+    CHECK_FALSE(search.next_progress(milliseconds(0)).has_value());
+  };
+
+  constexpr std::size_t kMebibyte = std::size_t{1024} * 1024;
+  tell(16, kMebibyte);
+  check_waiting(1, 16);
+  tell(17, kMebibyte);
+  check_waiting(2, 17);
+  tell(40, kMebibyte / 2);
+  check_waiting(9, 40);
+}
+
+TEST_CASE("a board of which only the engine can say that it is none") {
+  Table table;
+  const auto sends = [&](const std::string& board) {
+    CAPTURE(board);
+    ugi::SearchParams params = kSearch;
+    params.position.start = ugi::Start{.board = board};
+    CHECK_FALSE(ugi::parse_board(board).has_value());
+    try {
+      const auto search = table.session().search(params);
+      CHECK(table.read()["params"]["position"]["start"]["board"] == board);
+    } catch (const std::invalid_argument&) {
+      return false;
+    }
+    CHECK(table.read()["method"] == "stop");
+    return true;
+  };
+  CHECK(sends("8/9/9/9/9/9/9/9/9"));
+  CHECK(sends("9/9/9/9/9/9/9/9/9(PPP)9"));
+  CHECK_FALSE(sends("9/9/9/9/9/9/9/9"));
+  CHECK_FALSE(sends("9/9/9/9/9/9/9/9/9/9"));
+  CHECK_FALSE(sends("45/9/9/9/9/9/9/9/9"));
+  CHECK_FALSE(sends("(P)/9/9/9/9/9/9/9/9"));
+  CHECK_FALSE(sends("(P)8/9/9/9/9/9/9/9/9"));
+  CHECK_FALSE(sends("/9/9/9/9/9/9/9/9"));
 }
 
 TEST_CASE("params that the protocol does not allow are refused before anything is sent") {
@@ -398,7 +457,7 @@ TEST_CASE("an opening that nobody waits for") {
     const ugi::Opening opening = ugi::connect(engine.stream());
     engine.end_output();
   }
-  CHECK(engine.input_closed(milliseconds(0)));
+  CHECK(engine.input_closed());
   CHECK(json::parse(engine.read().value())["method"] == "initialize");
   CHECK_FALSE(engine.read(milliseconds(0)).has_value());
 }

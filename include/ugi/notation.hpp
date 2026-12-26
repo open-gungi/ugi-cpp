@@ -9,6 +9,11 @@
 #include <variant>
 #include <vector>
 
+// Visible outside of a shared library.
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility push(default)
+#endif
+
 namespace ugi {
 
 /// "done" as a turn of its own in the draft.
@@ -57,3 +62,7 @@ std::optional<Board> parse_board(std::string_view text);
 std::string format_board(const Board& board);
 
 }  // namespace ugi
+
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility pop
+#endif

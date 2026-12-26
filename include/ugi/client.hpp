@@ -17,12 +17,17 @@
 #include <utility>
 #include <vector>
 
-namespace ugi {
-
-namespace detail {
+namespace ugi::detail {
 class Connection;
 class Request;
-}  // namespace detail
+}  // namespace ugi::detail
+
+// Visible outside of a shared library.
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility push(default)
+#endif
+
+namespace ugi {
 
 class Stream;
 struct StartOptions;
@@ -73,7 +78,8 @@ class Call {
   /// Waits for the answer. Throws EngineError or SessionError if the call failed.
   T wait() const;
 
-  /// The same, but once the limit has passed the call has failed, with Failure::timeout.
+  /// The same, but once the limit has passed the call has failed, with Failure::timeout. The limit
+  /// counts from this call, not from when the request was sent.
   T wait_for(std::chrono::milliseconds limit) const;
 
   /// Whether wait() would return or throw at once.
@@ -106,14 +112,15 @@ class [[nodiscard]] Search {
   SearchResult wait() const;
 
   /// The same, but once the limit has passed the search has failed, with Failure::timeout, and the
-  /// engine is told to stop it.
+  /// engine is told to stop it. The limit counts from this call, not from when the search was sent.
   SearchResult wait_for(std::chrono::milliseconds limit) const;
 
   /// Whether wait() would return or throw at once.
   [[nodiscard]] bool done() const;
 
   /// Takes the oldest progress not taken yet, and waits for it if need be. Empty once the search is
-  /// over and everything has been taken. If 64 wait already, the oldest is dropped for a new one.
+  /// over and everything has been taken. No more than 64 wait, and no more than 16 MiB of messages:
+  /// the oldest are dropped for a new one.
   std::optional<Progress> next_progress() const;
 
   /// The same, but also empty once the limit has passed. With a limit of 0 it does not wait.
@@ -162,47 +169,72 @@ class Session {
 
  private:
   friend class Opening;
-  explicit Session(std::shared_ptr<detail::Connection> connection);
+  Session(std::shared_ptr<detail::Connection> connection, InitializeResult info);
   void end() noexcept;
 
   std::shared_ptr<detail::Connection> connection_;
   InitializeResult info_;
 };
 
-/// A session whose engine has not introduced itself yet. If it goes away, so does the engine.
+/// A session whose engine has not introduced itself yet. If it goes away, so does the engine: that
+/// takes up to two seconds, for which nobody waits but the end of the program.
 class [[nodiscard]] Opening {
  public:
+  Opening(Opening&&) noexcept = default;
+  Opening& operator=(Opening&& other) noexcept;
+  Opening(const Opening&) = delete;
+  Opening& operator=(const Opening&) = delete;
+  ~Opening();
+
   /// Waits for the engine and gives the session, once. Throws EngineError if the engine speaks no
   /// version that the library speaks, and SessionError if there is no session for another reason.
   Session wait();
 
-  /// The same, but once the limit has passed the opening has failed, with Failure::timeout.
+  /// The same, but once the limit has passed the opening has failed, with Failure::timeout. The
+  /// limit counts from this call.
   Session wait_for(std::chrono::milliseconds limit);
 
   /// Whether wait() would return or throw at once.
   [[nodiscard]] bool done() const;
 
  private:
-  friend Opening start(const std::string&, const std::vector<std::string>&, StartOptions);
+  friend Opening start(const std::string&, const std::vector<std::string>&, const StartOptions&);
   friend Opening connect(std::unique_ptr<Stream>, const ClientInfo&);
   explicit Opening(std::shared_ptr<detail::Connection> connection);
+  void end() noexcept;
 
-  Session session_;
+  std::shared_ptr<detail::Connection> connection_;
 };
+
+/// Variables by their names. One without a value is to be taken away.
+using Environment = std::map<std::string, std::optional<std::string>>;
 
 struct StartOptions {
   /// How the program introduces itself to the engine.
   ClientInfo client{.name = "ugi-client"};
+
   /// Gets what the engine writes to its standard error, piece by piece, on a thread of the library.
-  /// It should return soon, and must neither throw nor end the session.
-  std::function<void(std::string_view)> on_stderr;
+  /// It should return soon, and must not end the session. An exception that it throws is dropped,
+  /// and it still gets the next piece. It is not called any more once the Opening or the Session
+  /// has gone.
+  std::function<void(std::string_view)> on_stderr{};
+
+  /// The folder in which the engine runs. If it is empty, that is the one of the program.
+  std::string directory{};
+
+  /// What is different in the environment of the engine. All else is as in that of the program.
+  Environment environment{};
 };
 
-/// Starts an engine, never through a shell, and introduces the program to it. A command without a
-/// directory is looked up in PATH, on Windows also where CreateProcess looks. All texts are UTF-8.
+/// Starts an engine, never through a shell, and introduces the program to it. All texts are UTF-8.
+///
+/// A command without a folder is looked up in the PATH of the program, on Windows also where
+/// CreateProcess looks. One with a relative path starts from the folder of the program, not from
+/// that of the options. On Windows batch files are refused, as a shell would run them.
+///
 /// Throws std::system_error, which names the command, if it cannot be started.
 Opening start(const std::string& command, const std::vector<std::string>& args = {},
-              StartOptions options = {});
+              const StartOptions& options = {});
 
 /// A connection to an engine that runs already, for connect(). The library reads on one thread and
 /// writes on another. An exception from read() or write() counts as the end of the stream; the
@@ -228,7 +260,12 @@ class Stream {
   virtual void cancel() = 0;
 };
 
-/// Does what start() does over a stream that somebody else has opened.
+/// Does what start() does over a stream that somebody else has opened. The library may use the
+/// stream for two seconds more after an Opening has gone, and not at all after a Session has.
 Opening connect(std::unique_ptr<Stream> stream, const ClientInfo& client = StartOptions().client);
 
 }  // namespace ugi
+
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility pop
+#endif

@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cctype>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <system_error>
@@ -17,8 +18,6 @@
 
 namespace ugi::detail {
 namespace {
-
-using std::chrono::steady_clock;
 
 [[noreturn]] void fail(const std::string& what) {
   throw std::system_error(static_cast<int>(::GetLastError()), std::system_category(),
@@ -96,7 +95,7 @@ std::wstring widen(const std::string& text) {
   const int length =
       ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), size, nullptr, 0);
   if (length == 0) {
-    throw std::invalid_argument("ugi: a command or an argument is no UTF-8");
+    throw std::invalid_argument("ugi: a text for the engine is no UTF-8");
   }
   std::wstring wide(static_cast<std::size_t>(length), L'\0');
   ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), size, wide.data(), length);
@@ -130,6 +129,49 @@ bool needs_shell(std::string command) {
   return command.ends_with(".bat") || command.ends_with(".cmd");
 }
 
+// Names of variables that differ in case alone are the same name.
+struct NameLess {
+  bool operator()(const std::wstring& one, const std::wstring& other) const {
+    return ::CompareStringOrdinal(one.data(), static_cast<int>(one.size()), other.data(),
+                                  static_cast<int>(other.size()),
+                                  /*bIgnoreCase=*/TRUE) == CSTR_LESS_THAN;
+  }
+};
+
+// The environment of this program with some changes, as CreateProcessW wants it: each variable with
+// a zero behind it, in the order of their names, and one more zero at the end.
+std::wstring environment_with(const Environment& changes) {
+  std::map<std::wstring, std::wstring, NameLess> all;
+  wchar_t* const own = ::GetEnvironmentStringsW();
+  if (own == nullptr) {
+    fail("cannot read the environment");
+  }
+  for (const wchar_t* entry = own; *entry != L'\0';) {
+    const std::wstring text(entry);
+    const std::size_t equals = text.find(L'=', 1);  // Windows has names of its own that begin so.
+    if (equals != std::wstring::npos) {
+      all[text.substr(0, equals)] = text.substr(equals + 1);
+    }
+    entry += text.size() + 1;
+  }
+  ::FreeEnvironmentStringsW(own);
+
+  for (const auto& [name, value] : changes) {
+    if (value) {
+      all[widen(name)] = widen(*value);
+    } else {
+      all.erase(widen(name));
+    }
+  }
+  std::wstring block;
+  for (const auto& [name, value] : all) {
+    block += name + L'=' + value;
+    block += L'\0';
+  }
+  block.append(2, L'\0');
+  return block;
+}
+
 // Names the only handles that a program is to inherit.
 class Inheritance {
  public:
@@ -159,8 +201,8 @@ class Inheritance {
   std::vector<std::byte> storage_;
 };
 
-Handle spawn(const std::string& command, const std::vector<std::string>& args, HANDLE input,
-             HANDLE output, HANDLE errors) {
+Handle spawn(const std::string& command, const std::vector<std::string>& args,
+             const StartOptions& options, HANDLE input, HANDLE output, HANDLE errors) {
   if (needs_shell(command)) {
     throw std::system_error(std::make_error_code(std::errc::executable_format_error),
                             "ugi: cannot start " + command + " without a shell");
@@ -168,6 +210,11 @@ Handle spawn(const std::string& command, const std::vector<std::string>& args, H
   std::wstring line = L"\"" + widen(command) + L"\"";
   for (const std::string& argument : args) {
     line += L' ' + quote(widen(argument));
+  }
+  const std::wstring directory = widen(options.directory);
+  std::wstring environment;
+  if (!options.environment.empty()) {
+    environment = environment_with(options.environment);
   }
 
   Inheritance inheritance({input, output, errors});
@@ -179,10 +226,12 @@ Handle spawn(const std::string& command, const std::vector<std::string>& args, H
   startup.StartupInfo.hStdError = errors;
   startup.lpAttributeList = inheritance.get();
   PROCESS_INFORMATION started{};
-  if (!::CreateProcessW(nullptr, line.data(), nullptr, nullptr, /*bInheritHandles=*/TRUE,
-                        EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW, nullptr, nullptr,
-                        &startup.StartupInfo, &started)) {
-    fail("cannot start " + command);
+  if (!::CreateProcessW(
+          nullptr, line.data(), nullptr, nullptr, /*bInheritHandles=*/TRUE,
+          EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+          environment.empty() ? nullptr : environment.data(),
+          directory.empty() ? nullptr : directory.c_str(), &startup.StartupInfo, &started)) {
+    fail("cannot start " + command + (options.directory.empty() ? "" : " in " + options.directory));
   }
   ::CloseHandle(started.hThread);
   return Handle(started.hProcess);
@@ -190,11 +239,13 @@ Handle spawn(const std::string& command, const std::vector<std::string>& args, H
 
 class WindowsProcess final : public Process {
  public:
-  WindowsProcess(const std::string& command, const std::vector<std::string>& args) {
+  WindowsProcess(const std::string& command, const std::vector<std::string>& args,
+                 const StartOptions& options) {
     Pipe input = make_pipe(PIPE_ACCESS_OUTBOUND, GENERIC_READ);
     Pipe output = make_pipe(PIPE_ACCESS_INBOUND, GENERIC_WRITE);
     Pipe errors = make_pipe(PIPE_ACCESS_INBOUND, GENERIC_WRITE);
-    process_ = spawn(command, args, input.theirs.get(), output.theirs.get(), errors.theirs.get());
+    process_ =
+        spawn(command, args, options, input.theirs.get(), output.theirs.get(), errors.theirs.get());
     stdin_.pipe = std::move(input.ours);
     stdout_.pipe = std::move(output.ours);
     stderr_.pipe = std::move(errors.ours);
@@ -202,7 +253,10 @@ class WindowsProcess final : public Process {
 
   WindowsProcess(const WindowsProcess&) = delete;
   WindowsProcess& operator=(const WindowsProcess&) = delete;
-  ~WindowsProcess() override { end(steady_clock::now()); }
+  ~WindowsProcess() override {
+    WindowsProcess::kill();
+    WindowsProcess::wait_for_end();
+  }
 
   std::size_t read(std::span<char> buffer) override { return read_from(stdout_, buffer); }
   std::size_t read_stderr(std::span<char> buffer) override { return read_from(stderr_, buffer); }
@@ -223,7 +277,21 @@ class WindowsProcess final : public Process {
 
   void close_input() override { stdin_.pipe.close(); }
   void cancel() override { ::SetEvent(cancelled_.get()); }
-  ExitCode reap(steady_clock::time_point deadline) override { return end(deadline); }
+
+  void wait_for_end() override { ::WaitForSingleObject(process_.get(), INFINITE); }
+
+  // An end that is our own doing says nothing about the engine. It cannot be ended if it has ended.
+  void kill() override {
+    if (::TerminateProcess(process_.get(), 1)) {
+      killed_ = true;
+    }
+  }
+
+  ExitCode exit_code() const override {
+    DWORD code = 0;
+    const bool known = !killed_ && ::GetExitCodeProcess(process_.get(), &code);
+    return known ? ExitCode(static_cast<int>(code)) : std::nullopt;
+  }
 
  private:
   struct Channel {
@@ -268,25 +336,8 @@ class WindowsProcess final : public Process {
     return length;
   }
 
-  ExitCode end(steady_clock::time_point deadline) {
-    const Handle process = std::move(process_);
-    if (process.get() == nullptr) {
-      return std::nullopt;
-    }
-    const auto left =
-        std::chrono::duration_cast<std::chrono::milliseconds>(deadline - steady_clock::now());
-    const auto limit = static_cast<DWORD>(std::max<long long>(left.count(), 0));
-    if (::WaitForSingleObject(process.get(), limit) != WAIT_OBJECT_0) {
-      ::TerminateProcess(process.get(), 1);
-      ::WaitForSingleObject(process.get(), INFINITE);
-      return std::nullopt;  // How it ends now is our doing, and says nothing about the engine.
-    }
-    DWORD code = 0;
-    return ::GetExitCodeProcess(process.get(), &code) ? ExitCode(static_cast<int>(code))
-                                                      : std::nullopt;
-  }
-
   Handle process_;
+  std::atomic<bool> killed_ = false;
   Channel stdin_;
   Channel stdout_;
   Channel stderr_;
@@ -296,8 +347,9 @@ class WindowsProcess final : public Process {
 }  // namespace
 
 std::unique_ptr<Process> start_process(const std::string& command,
-                                       const std::vector<std::string>& args) {
-  return std::make_unique<WindowsProcess>(command, args);
+                                       const std::vector<std::string>& args,
+                                       const StartOptions& options) {
+  return std::make_unique<WindowsProcess>(command, args, options);
 }
 
 // Windows sends no signals to threads.

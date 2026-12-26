@@ -28,8 +28,7 @@ class Connection {
   using StderrSink = std::function<void(std::string_view)>;
 
   // Sends `initialize`. `process` is the stream itself if this library started the engine.
-  Connection(std::unique_ptr<Stream> stream, Process* process, StderrSink on_stderr,
-             const ClientInfo& client);
+  Connection(std::unique_ptr<Stream> stream, Process* process, const StartOptions& options);
   Connection(const Connection&) = delete;
   Connection& operator=(const Connection&) = delete;
   ~Connection() = default;
@@ -45,25 +44,36 @@ class Connection {
   // The call is finished when the engine has ended.
   std::shared_ptr<Request> close();
 
-  // Closes and waits. To be called once, before the last owner lets go.
-  void close_and_wait();
+  // Waits for the end of the engine, after close(). To be called once, before the last owner lets
+  // go.
+  void join();
+
+  // Whether join() returns at once.
+  bool is_gone();
+
+  // Closes, and leaves it to the end of the program to join. The program's function for the
+  // standard error is not called any more.
+  static void let_go(std::shared_ptr<Connection> connection) noexcept;
 
  private:
-  void start_thread(void (Connection::*work)());
+  void start_streaming(void (Connection::*work)());
 
+  // Each on a thread of its own.
   void read_messages();
   void read_stderr();
   void write_messages();
+  void watch_process();
   void supervise();
 
   void take(std::string_view line);
   std::shared_ptr<Request> find(std::int64_t id);
   void end(const End& why);
-  void leave(const std::scoped_lock<std::mutex>& lock);
+  void leave_locked();
 
   const std::unique_ptr<Stream> stream_;
   Process* const process_;
-  const StderrSink on_stderr_;
+  std::mutex stderr_mutex_;  // Held while the function below runs.
+  StderrSink on_stderr_;
   std::shared_ptr<Request> opening_;
   std::atomic<std::int64_t> next_id_ = 1;
 
@@ -74,13 +84,14 @@ class Connection {
   std::optional<End> over_;  // Why nothing can be asked any more.
   bool introduced_ = false;  // `initialize` has its answer. Before that the engine gets no `quit`.
   bool leaving_ = false;     // The last message is in line, and the engine has to end.
-  int busy_ = 0;             // How many threads still read or write.
+  bool ended_ = false;       // The process has ended, if there is one.
+  int streaming_ = 0;        // How many threads still read or write.
   bool gone_ = false;        // The engine has ended, and nobody reads or writes any more.
   ExitCode exit_code_;       // Of the engine that is gone.
   std::vector<std::shared_ptr<Request>> closing_;
 
-  std::vector<std::thread> streaming_;
-  std::thread supervisor_;
+  std::vector<std::thread> threads_;
+  std::thread supervisor_;  // Joins the others.
 };
 
 }  // namespace ugi::detail

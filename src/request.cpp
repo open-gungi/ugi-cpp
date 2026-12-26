@@ -7,6 +7,7 @@ namespace ugi::detail {
 namespace {
 
 constexpr std::size_t kMostProgress = 64;
+constexpr std::size_t kMostProgressBytes = std::size_t{16} * 1024 * 1024;
 
 // A program may give any limit, but the clock cannot count that far.
 constexpr std::chrono::milliseconds kLongestWait = std::chrono::hours(24 * 365);
@@ -46,15 +47,18 @@ const Result& Request::result() const {
   return std::get<Result>(outcome_);
 }
 
-void Request::add_progress(Progress progress) {
+void Request::add_progress(Progress progress, std::size_t bytes) {
   const std::scoped_lock lock(mutex_);
   if (done_) {
     return;
   }
-  if (progress_.size() == kMostProgress) {
+  while (progress_.size() >= kMostProgress ||
+         (!progress_.empty() && progress_bytes_ + bytes > kMostProgressBytes)) {
+    progress_bytes_ -= progress_.front().bytes;
     progress_.pop_front();
   }
-  progress_.push_back(std::move(progress));
+  progress_.push_back({std::move(progress), bytes});
+  progress_bytes_ += bytes;
   changed_.notify_all();
 }
 
@@ -69,7 +73,9 @@ std::optional<Progress> Request::take_progress(std::optional<std::chrono::millis
   if (progress_.empty()) {
     return std::nullopt;
   }
-  Progress oldest = std::move(progress_.front());
+  std::optional<Progress> oldest(std::in_place);
+  *oldest = std::move(progress_.front().progress);  // To construct it so, GCC 13 warns of nothing.
+  progress_bytes_ -= progress_.front().bytes;
   progress_.pop_front();
   return oldest;
 }

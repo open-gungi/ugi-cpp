@@ -2,8 +2,10 @@
 // behaves is its first argument.
 
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -19,6 +21,19 @@
 namespace {
 
 using nlohmann::json;
+
+// Starts another program that holds the pipes of this one for five seconds.
+void leave_a_child(const char* program) {
+#ifdef _WIN32
+  _spawnl(_P_NOWAIT, program, "engine", "child", nullptr);
+#else
+  static_cast<void>(program);
+  if (::fork() == 0) {
+    std::this_thread::sleep_for(std::chrono::seconds(5));
+    std::_Exit(0);
+  }
+#endif
+}
 
 int process_id() {
 #ifdef _WIN32
@@ -44,10 +59,16 @@ void tell_progress(const json& search, int nodes) {
 
 class Engine {
  public:
-  explicit Engine(std::vector<std::string> args)
-      : behaviour_(args.empty() ? "good" : args.front()), args_(std::move(args)) {}
+  Engine(const char* program, std::vector<std::string> args)
+      : program_(program),
+        behaviour_(args.empty() ? "good" : args.front()),
+        args_(std::move(args)) {}
 
   int run() {
+    if (behaviour_ == "child") {
+      std::this_thread::sleep_for(std::chrono::seconds(5));
+      return 0;
+    }
     std::string line;
     while (std::getline(std::cin, line)) {
       const json message = json::parse(line);
@@ -104,25 +125,37 @@ class Engine {
         std::fputs((line + "\n").c_str(), stderr);
       }
     }
-    // The process id and the arguments stand where a test can read them.
-    answer(message,
-           {{"version", "0.1"},
-            {"engine", {{"name", "Test engine"}, {"version", std::to_string(process_id())}}},
-            {"rules", {{{"format", "advanced"}, {"ruleset", "ligungi-0.26"}}}},
-            {"limits", {"timeMs"}},
-            {"features", json::array()},
-            {"options",
-             {{{"name", "args"},
-               {"type", "choice"},
-               {"default", ""},
-               {"choices", args_.empty() ? std::vector<std::string>{""} : args_}}}}});
+    if (behaviour_ == "leaving a child") {
+      leave_a_child(program_);
+    } else if (behaviour_ == "never answering") {
+      while (true) {  // Its process id, again and again.
+        std::cerr << process_id() << '\n' << std::flush;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      }
+    }
+    // The process id, the folder, a variable and the arguments stand where a test can read them.
+    const char* const variable = std::getenv("UGI_TEST_VARIABLE");
+    answer(message, {{"version", "0.1"},
+                     {"engine",
+                      {{"name", "Test engine"},
+                       {"version", std::to_string(process_id())},
+                       {"author", std::filesystem::current_path().string()},
+                       {"url", variable != nullptr ? variable : "none"}}},
+                     {"rules", {{{"format", "advanced"}, {"ruleset", "ligungi-0.26"}}}},
+                     {"limits", {"timeMs"}},
+                     {"features", json::array()},
+                     {"options",
+                      {{{"name", "args"},
+                        {"type", "choice"},
+                        {"default", ""},
+                        {"choices", args_.empty() ? std::vector<std::string>{""} : args_}}}}});
     if (behaviour_ == "nonsense") {
       std::cout << "thinking...\n" << std::flush;
       behaviour_ = "stubborn";
     } else if (behaviour_ == "leaving") {
       std::exit(0);
-    } else if (behaviour_ == "closing its input") {
-      std::fclose(stdin);
+    } else if (behaviour_ == "closing its input" || behaviour_ == "closing its output") {
+      std::fclose(behaviour_ == "closing its input" ? stdin : stdout);
       std::this_thread::sleep_for(std::chrono::minutes(10));
     } else if (behaviour_ == "late") {
       std::this_thread::sleep_for(std::chrono::milliseconds(300));
@@ -137,6 +170,21 @@ class Engine {
   }
 
   void search(const json& message) {
+    if (!running_.is_null()) {
+      send({{"jsonrpc", "2.0"},
+            {"id", message["id"]},
+            {"error", {{"code", 7}, {"message", "one at a time"}, {"data", {{"kind", "busy"}}}}}});
+      return;
+    }
+    if (behaviour_ == "leaving a child") {
+      tell_progress(message, 1);
+      std::exit(3);
+    }
+#ifndef _WIN32
+    if (behaviour_ == "killing itself") {
+      std::raise(SIGKILL);
+    }
+#endif
     if (behaviour_ == "flooding") {
       for (int nodes = 1; nodes <= 20000; ++nodes) {
         tell_progress(message, nodes);
@@ -153,12 +201,17 @@ class Engine {
       running_ = message;
       return;
     }
+    if (behaviour_ == "leaving after a result") {
+      // While the library is busy with this, the result is written and the program ends.
+      send({{"jsonrpc", "2.0"}, {"method", "x-noise"}, {"params", std::vector<int>(400'000)}});
+    }
     answer(message, {{"move", "P*e3"}, {"stats", {{"nodes", 3}}}});
     if (behaviour_ == "leaving after a result") {
       std::exit(0);
     }
   }
 
+  const char* program_;
   std::string behaviour_;
   std::vector<std::string> args_;
   json running_;  // The search that waits for `stop`.
@@ -169,5 +222,5 @@ class Engine {
 
 int main(int argc, char** argv) {
   std::ios::sync_with_stdio(false);
-  return Engine({argv + 1, argv + argc}).run();
+  return Engine(argv[0], {argv + 1, argv + argc}).run();
 }

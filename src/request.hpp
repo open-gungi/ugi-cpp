@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <mutex>
@@ -48,20 +49,26 @@ class Request {
   // Waits for the outcome, and throws it if it is a failure.
   const Result& result() const;
 
-  // Dropped if the call has an outcome already.
-  void add_progress(Progress progress);
+  // Dropped if the call has an outcome already. `bytes` is the length of its message.
+  void add_progress(Progress progress, std::size_t bytes);
 
   // Waits for progress. Empty if the limit passes, or if there is an outcome and no progress left.
   std::optional<Progress> take_progress(std::optional<std::chrono::milliseconds> limit);
 
  private:
+  struct Waiting {
+    Progress progress;
+    std::size_t bytes;
+  };
+
   const Method method_;
   const std::int64_t id_;
   mutable std::mutex mutex_;
   mutable std::condition_variable changed_;
   bool done_ = false;
   Outcome outcome_;  // Never changes once it is there.
-  std::deque<Progress> progress_;
+  std::deque<Waiting> progress_;
+  std::size_t progress_bytes_ = 0;
 };
 
 }  // namespace ugi::detail
