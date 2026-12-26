@@ -17,6 +17,7 @@ if(UGI_CLIENT_BUILD_TESTS)
       URL https://github.com/doctest/doctest/archive/refs/tags/v2.5.2.tar.gz
       URL_HASH SHA256=9189960c2bbbc4f3382ce0773b2bb5f13e3afd8fed47f55f193e11e85a4f9854
       FIND_PACKAGE_ARGS)
+    set(DOCTEST_NO_INSTALL ON)
     FetchContent_MakeAvailable(doctest)
   else()
     find_package(doctest REQUIRED)
