@@ -27,8 +27,8 @@ class Request;
 class Stream;
 struct StartOptions;
 
-/// The exit code of an engine: 128 + n if signal n ended it. Empty if it is not known, or if the
-/// library did not start the engine.
+/// The exit code of an engine: 128 + n if signal n ended it. Empty if it is not known, if the
+/// library had to kill the engine, or if it did not start it.
 using ExitCode = std::optional<int>;
 
 /// The engine answered with an error. Only that call has failed; the session goes on.

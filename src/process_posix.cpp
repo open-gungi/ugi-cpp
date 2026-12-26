@@ -250,6 +250,7 @@ class PosixProcess final : public Process {
       do {
         ended = ::waitpid(pid, &status, 0);
       } while (ended < 0 && errno == EINTR);
+      return std::nullopt;  // How it ends now is our doing, and says nothing about the engine.
     }
     if (ended != pid) {
       return std::nullopt;  // Somebody else in this program has collected it.

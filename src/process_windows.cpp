@@ -279,6 +279,7 @@ class WindowsProcess final : public Process {
     if (::WaitForSingleObject(process.get(), limit) != WAIT_OBJECT_0) {
       ::TerminateProcess(process.get(), 1);
       ::WaitForSingleObject(process.get(), INFINITE);
+      return std::nullopt;  // How it ends now is our doing, and says nothing about the engine.
     }
     DWORD code = 0;
     return ::GetExitCodeProcess(process.get(), &code) ? ExitCode(static_cast<int>(code))
